@@ -155,6 +155,20 @@ class MockBackend:
         return out
 
 
+def pick_dtype():
+    """float16 on anything pre-Ampere, bfloat16 only where it is NATIVE.
+
+    torch.cuda.is_bf16_supported() returns True on a T4, which is true but
+    useless: Turing (capability 7.5) has no bf16 hardware, so PyTorch emulates
+    it. Emulated bf16 measured ~1184 s per generation on a T4. Decide on
+    compute capability instead -- native bf16 starts at 8.0 (Ampere).
+    """
+    import torch
+
+    major = torch.cuda.get_device_capability()[0] if torch.cuda.is_available() else 0
+    return (torch.bfloat16, "native bf16") if major >= 8 else (torch.float16, "fp16 (pre-Ampere)")
+
+
 class CellGemmaBackend:
     """Real inference.
 
@@ -173,7 +187,9 @@ class CellGemmaBackend:
         temperature: float = 0.7,
         top_k: int = 64,
         top_p: float = 0.95,
+        batch_size: int = 8,
     ):
+        self.batch_size = batch_size
         self.max_new_tokens = max_new_tokens
         self.n_samples = n_samples
         self.temperature, self.top_k, self.top_p = temperature, top_k, top_p
@@ -206,6 +222,12 @@ class CellGemmaBackend:
             else:
                 kw["torch_dtype"] = torch.bfloat16
             self.tok = AutoTokenizer.from_pretrained(model_id, trust_remote_code=True)
+            # LEFT padding is mandatory for batched decoder-only generation:
+            # right padding puts pad tokens between the prompt and the first
+            # generated token, and the output is garbage.
+            self.tok.padding_side = "left"
+            if self.tok.pad_token is None:
+                self.tok.pad_token = self.tok.eos_token
             self.model = AutoModelForCausalLM.from_pretrained(model_id, **kw)
             # Stop on BOTH eos and <turn|>, as the card's generate() does.
             turn_id = self.tok.convert_tokens_to_ids("<turn|>")
@@ -229,25 +251,34 @@ class CellGemmaBackend:
                 self._average([c.text for c in o.outputs], genes_of_interest) for o in outs
             ]
 
+        # Batched generation. At batch 1 a GPU spends most of its time moving
+        # weights, not computing, so throughput scales almost linearly with
+        # batch size until memory runs out. This is the single biggest win
+        # available on a slow card.
         results = []
-        for pr in prompts:
-            ids = self.tok(pr, return_tensors="pt", add_special_tokens=False).to(self.model.device)
-            texts = []
+        bs = max(1, self.batch_size)
+        for i in range(0, len(prompts), bs):
+            chunk = prompts[i : i + bs]
+            enc = self.tok(chunk, return_tensors="pt", padding=True,
+                           add_special_tokens=False).to(self.model.device)
+            per_prompt: list[list[str]] = [[] for _ in chunk]
             for _ in range(self.n_samples):
                 gen = self.model.generate(
-                    **ids,
+                    **enc,
                     do_sample=True,
-                    pad_token_id=self.tok.pad_token_id,
                     temperature=self.temperature,
                     top_k=self.top_k,
                     top_p=self.top_p,
                     max_new_tokens=self.max_new_tokens,
+                    pad_token_id=self.tok.pad_token_id,
                     eos_token_id=self.eos_ids,
                 )
-                texts.append(
-                    self.tok.decode(gen[0][ids["input_ids"].shape[1]:], skip_special_tokens=True)
-                )
-            results.append(self._average(texts, genes_of_interest))
+                start = enc["input_ids"].shape[1]
+                for j, row in enumerate(gen):
+                    per_prompt[j].append(
+                        self.tok.decode(row[start:], skip_special_tokens=True)
+                    )
+            results.extend(self._average(t, genes_of_interest) for t in per_prompt)
         return results
 
     @staticmethod

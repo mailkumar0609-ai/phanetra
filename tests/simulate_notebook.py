@@ -96,6 +96,8 @@ def install_stubs() -> None:
         @staticmethod
         def get_device_properties(_=0):
             return types.SimpleNamespace(name="Tesla T4 (stub)", total_memory=15.8e9)
+        @staticmethod
+        def get_device_capability(_=0): return (7, 5)   # Turing: no native bf16
     torch.cuda = _Cuda
     sys.modules["torch"] = torch
 

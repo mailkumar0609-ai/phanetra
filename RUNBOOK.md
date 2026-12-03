@@ -12,6 +12,33 @@ format. That is what step 1 is for.
 
 ---
 
+## MEASURED on a T4 (2026-12-03)
+
+The smoke test **passed** — the prompt format is confirmed correct and the
+model returns `+GENE -GENE` as documented. It also returned a number that
+invalidates the budget below: **1184 s per generation**, 59x slower than the
+20 s this plan assumed. At that rate even 50 compounds x 4 contexts is 66 h.
+
+Cause, almost certainly: the notebook selected **bfloat16 on a T4**.
+`torch.cuda.is_bf16_supported()` returns True there, which is true but
+useless — Turing (capability 7.5) has no bf16 hardware, so PyTorch emulates
+it. Native bf16 starts at 8.0.
+
+Three fixes are now in the code, and `notebooks/throughput_tuning.ipynb`
+measures each rather than assuming:
+
+1. **fp16 selected by compute capability**, not `is_bf16_supported()`
+2. **Batched generation** (`--batch-size`, default 8). At batch 1 a GPU spends
+   most of its time moving weights rather than computing, so throughput scales
+   close to linearly until memory runs out. Left padding is set, which is
+   mandatory for decoder-only batching.
+3. **Token cap.** The card's 8192 ranks essentially the whole transcriptome.
+   A compound that lifts your antigen into the top few hundred residual genes
+   is a strong hit; weaker movers are not what you are screening for.
+
+**Run the tuning notebook before the screen.** It prints the best configuration
+and the real budget. Until that number exists, every estimate below is fiction.
+
 ## The budget problem, and the fix
 
 At 20s per generation, the naive screen is **35 GPU-hours** — more than
