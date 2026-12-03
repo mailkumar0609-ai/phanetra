@@ -15,6 +15,24 @@ the class the published work found, and the class worth a bench slot.
 Output: one parquet of long-form predictions. No scoring here; scoring is a
 separate step so you can re-weight without re-running the GPU.
 
+TWO-STAGE SCREENING (how to fit a free GPU quota)
+-------------------------------------------------
+A full screen at high confidence does not fit 30 GPU-hours. Split it:
+
+  stage 1  every compound, --n-samples 1, fewest contexts. Noisy, but enough
+           to rank. ~1/6 the cost.
+  stage 2  only the top candidates from stage 1, --n-samples 3, all contexts.
+           Precise where precision matters.
+
+    python src/screen.py ... --n-samples 1 --out out/stage1.parquet
+    python src/score.py --raw out/stage1.parquet --out out/ranked1.parquet
+    python src/screen.py ... --n-samples 3 --top-from out/ranked1.parquet \
+        --top-n 60 --out out/stage2.parquet
+
+--top-from always keeps the truth-set compounds regardless of their stage-1
+rank. Dropping them would make validation silently impossible -- you would
+measure zero and conclude the model failed, when in fact you never asked it.
+
 CHECKPOINTING
 -------------
 A real screen runs for hours. Free GPUs do not: Colab drops sessions without
@@ -96,6 +114,27 @@ def run(args) -> None:
         if args.backend == "mock"
         else backends.CellGemmaBackend(four_bit=args.four_bit, n_samples=args.n_samples)
     )
+
+    # --- stage 2: restrict to what stage 1 ranked highly --------------------
+    if args.top_from:
+        prev = pd.read_parquet(args.top_from)
+        keep = set(
+            prev.sort_values("composite", ascending=False)
+            .groupby("gene").head(args.top_n).compound
+        )
+        protected = set()
+        if args.truth:
+            protected = set(pd.read_csv(args.truth).compound)
+            keep |= protected
+        before = len(compounds)
+        compounds = compounds[compounds.compound.isin(keep)]
+        print(f"stage 2: {len(compounds)}/{before} compounds "
+              f"(top {args.top_n} per target" +
+              (f" + {len(protected & set(compounds.compound))} truth compounds)" if protected else ")"))
+        if protected:
+            missing = protected - set(compounds.compound)
+            if missing:
+                print(f"  WARNING: truth compounds absent from the library: {missing}")
 
     pairs = [(c, ctx) for c in compounds.itertuples() for ctx in contexts]
     print(
@@ -205,6 +244,9 @@ def main() -> None:
     )
     p.add_argument("--batch-size", type=int, default=32)
     p.add_argument("--planted", help="mock only: CSV compound,gene,shift ground truth")
+    p.add_argument("--top-from", help="stage 2: a ranked parquet from stage 1")
+    p.add_argument("--top-n", type=int, default=60, help="compounds per target to carry forward")
+    p.add_argument("--truth", help="truth CSV whose compounds are never dropped by --top-from")
     p.add_argument("--resume", action="store_true", help="continue an interrupted run")
     p.add_argument("--checkpoint-rows", type=int, default=5000,
                    help="flush a shard after this many prediction rows")
