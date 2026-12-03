@@ -43,6 +43,7 @@ class _Ids(dict):
 
 class FakeTokenizer:
     eos_token_id = 1
+    pad_token_id = 0
     unk_token_id = 3
     calls: list = []
 
@@ -72,6 +73,10 @@ class FakeModel:
 
 
 def install_stubs() -> None:
+    psutil = types.ModuleType("psutil")
+    psutil.virtual_memory = lambda: types.SimpleNamespace(percent=42.0)
+    sys.modules["psutil"] = psutil
+
     torch = types.ModuleType("torch")
     torch.float16, torch.bfloat16 = "float16", "bfloat16"
     class _NoGrad:
@@ -99,6 +104,14 @@ def install_stubs() -> None:
     tf.AutoTokenizer = types.SimpleNamespace(from_pretrained=lambda *a, **k: FakeTokenizer())
     tf.AutoModelForCausalLM = types.SimpleNamespace(from_pretrained=lambda *a, **k: FakeModel())
     tf.BitsAndBytesConfig = lambda **k: dict(k)
+
+    class _Streamer:
+        """Yields the fake reply in pieces, like TextIteratorStreamer."""
+        def __init__(self, *_a, **_k): pass
+        def __iter__(self):
+            toks = FAKE_OUTPUT.split()
+            return iter(" ".join(toks[i:i+5]) + " " for i in range(0, len(toks), 5))
+    tf.TextIteratorStreamer = _Streamer
     sys.modules["transformers"] = tf
 
     hub = types.ModuleType("huggingface_hub")
