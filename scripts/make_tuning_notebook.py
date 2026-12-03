@@ -288,7 +288,11 @@ cells = [
       "            raise"),
 
  md("## Recommended configuration and real budget"),
- code("best = min(rows, key=lambda r: r[3])",
+ code("if not rows:",
+      "    raise SystemExit('No configuration completed. Scroll up to the FIRST '",
+      "                     'error -- everything after it is a knock-on effect of '",
+      "                     'a poisoned CUDA context.')",
+      "best = min(rows, key=lambda r: r[3])",
       "batch, cap, _, per, _, ng = best",
       "print(f'BEST: batch {batch}, max_new_tokens {cap} -> {per:.1f}s per prompt')",
       "print(f'      {ng} genes returned per call')",
