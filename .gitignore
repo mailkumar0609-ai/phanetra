@@ -12,7 +12,9 @@ Model.csv
 out/*/shards/
 out/*.parquet
 out/*.duckdb
-out/*.jsonl
+# Context sentences ARE committed: small, and expensive to rebuild (the pos arm
+# needs a 74MB GEO download plus scanpy). Everything else regenerates cheaply.
+out/validation.csv
 
 # Model weights and decoder assets (ship with CellGemma, not with us)
 decoders/
