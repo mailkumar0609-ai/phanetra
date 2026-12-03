@@ -191,12 +191,18 @@ class CellGemmaBackend:
         self,
         model_id: str = MODEL_ID,
         four_bit: bool = False,
-        max_new_tokens: int = 8192,   # the card's default; output is ~1k genes
+        # Measured on a Colab T4 (16GB), 4-bit, 2026-12-04 — see benchmarks/t4.md.
+        # The card's default is 8192, but that is ~22 min/prompt on a T4.
+        # 256 tokens returns ~128 ranked genes at 47.1 s/prompt; 128 tokens
+        # returns only ~64 genes, which risks dropping the target from the list.
+        max_new_tokens: int = 256,
         n_samples: int = 3,
         temperature: float = 0.7,
         top_k: int = 64,
         top_p: float = 0.95,
-        batch_size: int = 8,
+        # Batching OOMs on a T4: a 4234-token prompt x4 blows the KV cache
+        # with only ~5.9GB free after the 9.6GB 4-bit model. Raise on A100/L4.
+        batch_size: int = 1,
     ):
         self.batch_size = batch_size
         self.max_new_tokens = max_new_tokens
