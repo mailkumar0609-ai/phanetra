@@ -19,22 +19,29 @@ model returns `+GENE -GENE` as documented. It also returned a number that
 invalidates the budget below: **1184 s per generation**, 59x slower than the
 20 s this plan assumed. At that rate even 50 compounds x 4 contexts is 66 h.
 
-Cause, almost certainly: the notebook selected **bfloat16 on a T4**.
-`torch.cuda.is_bf16_supported()` returns True there, which is true but
-useless — Turing (capability 7.5) has no bf16 hardware, so PyTorch emulates
-it. Native bf16 starts at 8.0.
+I first blamed emulated bf16 and switched to fp16. **That was wrong and it
+broke the model**: fp16 compute crashes inside `torch.multinomial` with a CUDA
+device-side assert. multinomial asserts when its probabilities contain NaN or
+inf — Gemma-family models were trained in bf16 and carry activations that
+overflow fp16's 65504 range, so logits go to inf and softmax yields NaN. bf16
+is required for correctness, emulated or not.
+
+The real cost driver was never the dtype. 1184 s produced roughly 8192 tokens,
+i.e. ~6.9 tok/s. **The token cap is the lever**: at the same rate a 512-token
+cap is ~74 s and a 256-token cap ~37 s, before any batching.
 
 Three fixes are now in the code, and `notebooks/throughput_tuning.ipynb`
 measures each rather than assuming:
 
-1. **fp16 selected by compute capability**, not `is_bf16_supported()`
+1. **bf16 always** — fp16 is not an option for this model, at any speed
 2. **Batched generation** (`--batch-size`, default 8). At batch 1 a GPU spends
    most of its time moving weights rather than computing, so throughput scales
    close to linearly until memory runs out. Left padding is set, which is
    mandatory for decoder-only batching.
-3. **Token cap.** The card's 8192 ranks essentially the whole transcriptome.
-   A compound that lifts your antigen into the top few hundred residual genes
-   is a strong hit; weaker movers are not what you are screening for.
+3. **Token cap — the main lever.** The card's 8192 ranks essentially the whole
+   transcriptome and costs ~1184 s. A compound that lifts your antigen into the
+   top few hundred residual genes is a strong hit; weaker movers are not what
+   you are screening for. The sweep now covers 128 / 256 / 512.
 
 **Run the tuning notebook before the screen.** It prints the best configuration
 and the real budget. Until that number exists, every estimate below is fiction.

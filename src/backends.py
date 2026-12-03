@@ -156,17 +156,26 @@ class MockBackend:
 
 
 def pick_dtype():
-    """float16 on anything pre-Ampere, bfloat16 only where it is NATIVE.
+    """ALWAYS bfloat16. fp16 silently destroys this model.
 
-    torch.cuda.is_bf16_supported() returns True on a T4, which is true but
-    useless: Turing (capability 7.5) has no bf16 hardware, so PyTorch emulates
-    it. Emulated bf16 measured ~1184 s per generation on a T4. Decide on
-    compute capability instead -- native bf16 starts at 8.0 (Ampere).
+    Measured, the hard way: fp16 compute on a T4 crashes inside
+    torch.multinomial with a CUDA device-side assert. multinomial asserts
+    when its probabilities contain NaN or inf. Gemma-family models were
+    trained in bf16 and carry activation magnitudes that OVERFLOW fp16
+    (max 65504), so the logits go to inf and softmax yields NaN. This is a
+    Gemma property, not a T4 bug, and it is not fixable by clamping.
+
+    On pre-Ampere cards (T4 capability 7.5, P100 6.0) bf16 is emulated and
+    therefore slower -- but correct, which beats fast and wrong. The real
+    throughput levers there are the token cap and batching, not the dtype:
+    the smoke test's 1184 s was ~8192 generated tokens at ~6.9 tok/s, so
+    capping output cuts it almost proportionally.
     """
     import torch
 
-    major = torch.cuda.get_device_capability()[0] if torch.cuda.is_available() else 0
-    return (torch.bfloat16, "native bf16") if major >= 8 else (torch.float16, "fp16 (pre-Ampere)")
+    native = torch.cuda.is_available() and torch.cuda.get_device_capability()[0] >= 8
+    return torch.bfloat16, ("native bf16" if native else
+                            "bf16 (emulated on pre-Ampere; required -- fp16 gives NaN)")
 
 
 class CellGemmaBackend:
