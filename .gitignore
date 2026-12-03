@@ -1,0 +1,37 @@
+# Large downloads — rebuild with scripts/build_data.py, never commit
+downloads/
+*.h5ad
+*.h5
+GSE*_RAW.tar
+normal_tissue.tsv*
+rna_consensus.tsv*
+OmicsExpression*.csv
+Model.csv
+
+# Screen outputs — regenerate, and shards get big fast
+out/*/shards/
+out/*.parquet
+out/*.duckdb
+out/*.jsonl
+
+# Model weights and decoder assets (ship with CellGemma, not with us)
+decoders/
+*.safetensors
+*.gguf
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
+
+# Secrets — never commit, there is no reason to
+.env
+*.key
+*token*

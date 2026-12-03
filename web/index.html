@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phanetra</title>
+<style>
+  :root { --ink:#15171a; --mute:#6b7280; --line:#e5e7eb; --bg:#fbfbfc; --accent:#1c5d4e; --warn:#8a5a00; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 ui-sans-serif,-apple-system,"Segoe UI",Roboto,sans-serif;
+         color:var(--ink); background:var(--bg); }
+  header { padding:28px 32px 20px; border-bottom:1px solid var(--line); background:#fff; }
+  h1 { margin:0 0 4px; font-size:19px; letter-spacing:-.01em; }
+  .sub { color:var(--mute); font-size:13px; }
+  main { padding:24px 32px 64px; max-width:1180px; }
+  .controls { display:flex; gap:14px; align-items:flex-end; flex-wrap:wrap; margin-bottom:20px; }
+  label { display:block; font-size:12px; text-transform:uppercase; letter-spacing:.04em;
+          color:var(--mute); margin-bottom:5px; }
+  select,input[type=number] { font:inherit; padding:7px 9px; border:1px solid var(--line);
+          border-radius:6px; background:#fff; }
+  button { font:inherit; padding:8px 14px; border:0; border-radius:6px; background:var(--accent);
+           color:#fff; cursor:pointer; }
+  button.ghost { background:#fff; color:var(--ink); border:1px solid var(--line); }
+  .note { background:#fff7e6; border:1px solid #f2d79b; color:var(--warn); padding:10px 12px;
+          border-radius:6px; font-size:13px; margin-bottom:20px; }
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line);
+          border-radius:8px; overflow:hidden; font-size:13.5px; }
+  th { text-align:left; font-size:11px; text-transform:uppercase; letter-spacing:.04em;
+       color:var(--mute); background:#f7f8f9; padding:9px 11px; border-bottom:1px solid var(--line);
+       white-space:nowrap; }
+  td { padding:9px 11px; border-bottom:1px solid #f1f2f4; }
+  tr:last-child td { border-bottom:0; }
+  td.num { font-variant-numeric:tabular-nums; }
+  .flag { display:inline-block; font-size:11px; padding:2px 7px; border-radius:999px;
+          background:#fdecec; color:#9b2c2c; }
+  .bar { height:5px; background:#eceff1; border-radius:3px; overflow:hidden; min-width:54px; }
+  .bar > i { display:block; height:100%; background:var(--accent); }
+  .empty { color:var(--mute); padding:28px 0; }
+  footer { color:var(--mute); font-size:12px; padding:0 32px 40px; max-width:1180px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Phanetra</h1>
+  <div class="sub">Antigen booster screening &mdash; compounds predicted to raise a CAR-T / ADC target antigen</div>
+</header>
+
+<main>
+  <div class="note" id="disclaimer">Research use only.</div>
+
+  <div class="controls">
+    <div>
+      <label for="target">Target antigen</label>
+      <select id="target"></select>
+    </div>
+    <div>
+      <label for="limit">Show</label>
+      <input type="number" id="limit" value="25" min="5" max="200" step="5">
+    </div>
+    <div>
+      <label for="hide">Filter</label>
+      <select id="hide">
+        <option value="false">All candidates</option>
+        <option value="true">Conditional only (hide flagged)</option>
+      </select>
+    </div>
+    <button id="run">Run</button>
+    <button id="plate" class="ghost">Export plate map</button>
+  </div>
+
+  <div id="out" class="empty">Loading&hellip;</div>
+</main>
+
+<footer id="foot"></footer>
+
+<script>
+const $ = s => document.querySelector(s);
+
+async function loadTargets() {
+  const r = await fetch('/api/targets');
+  if (!r.ok) { $('#out').textContent = 'Database not built yet — run the pipeline first.'; return; }
+  const d = await r.json();
+  $('#disclaimer').textContent = d.disclaimer;
+  $('#target').innerHTML = d.targets
+    .map(t => `<option value="${t.gene}">${t.gene} — ${t.compounds} compounds, ${t.lines} lines</option>`)
+    .join('');
+  run();
+}
+
+function cell(v) { return v === null || v === undefined ? '' : v; }
+
+async function run() {
+  const t = $('#target').value, n = $('#limit').value, hide = $('#hide').value;
+  $('#out').innerHTML = '<div class="empty">Scoring&hellip;</div>';
+  const r = await fetch(`/api/screen?target=${encodeURIComponent(t)}&limit=${n}&hide_flagged=${hide}`);
+  if (!r.ok) { $('#out').innerHTML = '<div class="empty">No results.</div>'; return; }
+  const d = await r.json();
+  const max = Math.max(...d.rows.map(x => Math.abs(x.conditional)), 0.001);
+  $('#out').innerHTML = `<table><thead><tr>
+      <th>#</th><th>Compound</th><th>Mechanism</th><th>Phase</th>
+      <th>Score</th><th>Conditional lift</th><th>Consensus</th>
+      <th>Ag&nbsp;presentation</th><th>T-cell penalty</th><th></th>
+    </tr></thead><tbody>${d.rows.map(x => `<tr>
+      <td class="num">${x.rank}</td>
+      <td><strong>${x.compound}</strong></td>
+      <td>${cell(x.mechanism)}</td>
+      <td class="num">${cell(x.max_phase)}</td>
+      <td class="num">${x.score}</td>
+      <td class="num">${x.conditional}
+        <div class="bar"><i style="width:${Math.max(0, x.conditional / max * 100)}%"></i></div></td>
+      <td class="num">${x.lines_hit}/${x.lines_tested}</td>
+      <td class="num">${x.antigen_presentation}</td>
+      <td class="num">${x.tcell_penalty}</td>
+      <td>${x.flag ? `<span class="flag">${x.flag}</span>` : ''}</td>
+    </tr>`).join('')}</tbody></table>`;
+  $('#foot').textContent =
+    'Conditional lift = predicted shift in the immune-context-positive arm minus the ' +
+    'context-neutral arm. Consensus = cell lines where the antigen rose. Scores are ' +
+    'transcriptional predictions; surface protein must be confirmed by flow cytometry.';
+}
+
+$('#run').onclick = run;
+$('#target').onchange = run;
+$('#plate').onclick = () => {
+  window.location = `/api/platemap.csv?target=${encodeURIComponent($('#target').value)}&top=20`;
+};
+loadTargets();
+</script>
+</body>
+</html>

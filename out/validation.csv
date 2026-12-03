@@ -1,0 +1,2 @@
+gene,compounds_screened,known_hits,precision@10,recall@10,enrichment@10,precision@20,recall@20,enrichment@20,precision@50,recall@50,enrichment@50,median_rank_of_known_hits
+GPNMB,350,3,0.3,1.0,35.0,0.15,1.0,17.5,0.06,1.0,7.0,2

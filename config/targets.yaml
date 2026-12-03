@@ -1,0 +1,65 @@
+# Curated CAR-T / ADC surface-antigen panel.
+#
+# These are the targets where low or heterogeneous surface expression is the
+# documented bottleneck -- i.e. where a booster compound has commercial value.
+# `normal_tissue_risk` is a FALLBACK only. data/normal_tissue.csv now holds
+# real HPA-derived values for ~20,000 genes and overrides everything here.
+# Rebuild it with:
+#   python scripts/build_data.py safety --hpa normal_tissue.tsv.zip \
+#          --rna rna_tissue_consensus.tsv.zip
+
+antigen_presentation_set: [HLA-A, HLA-B, HLA-C, B2M, TAP1, TAP2, NLRC5, PSMB8, PSMB9]
+
+# Genes whose loss indicates the compound is hostile to the effector T cells.
+tcell_fitness_set: [IL2, IFNG, GZMB, PRF1, TNF, IL7R, TCF7, SELL, BCL2]
+
+targets:
+  - gene: GPNMB
+    indications: [anaplastic_thyroid, alveolar_soft_part_sarcoma, triple_negative_breast]
+    modality: [CAR-T, ADC]
+    normal_tissue_risk: 0.875
+    bottleneck: >
+      Low or undetectable baseline in many lines. Published booster precedent
+      (DeepMind/Penn, Dec 2026) -- use as the validation target.
+
+  - gene: MSLN
+    indications: [pancreatic, mesothelioma, ovarian]
+    modality: [CAR-T, ADC]
+    normal_tissue_risk: 0.077
+    bottleneck: Shed by ADAM17; pleural/pericardial mesothelium expression limits dose.
+
+  - gene: ERBB2
+    indications: [gastric, breast, biliary]
+    modality: [CAR-T, ADC]
+    normal_tissue_risk: 0.126
+    bottleneck: Cardiac and lung epithelial expression; low-HER2 tumours fall below CAR threshold.
+
+  - gene: CD276           # B7-H3
+    indications: [glioblastoma, neuroblastoma, prostate]
+    modality: [CAR-T, ADC]
+    normal_tissue_risk: 0.40
+    bottleneck: Heterogeneous intratumour expression drives antigen-negative relapse.
+
+  - gene: CLDN18          # CLDN18.2 isoform
+    indications: [gastric, pancreatic]
+    modality: [CAR-T, ADC]
+    normal_tissue_risk: 0.35
+    bottleneck: Isoform-specific; gastric mucosa expression. Confirm isoform resolution before trusting output.
+
+  - gene: DLL3
+    indications: [small_cell_lung, neuroendocrine]
+    modality: [CAR-T, ADC, TCE]
+    normal_tissue_risk: 0.131
+    bottleneck: Expression lost on relapse after DLL3-directed therapy.
+
+  - gene: TACSTD2         # TROP2
+    indications: [triple_negative_breast, urothelial, lung]
+    modality: [ADC]
+    normal_tissue_risk: 0.60
+    bottleneck: Broad epithelial expression; needs tumour-selective induction, not global.
+
+  - gene: EGFR
+    indications: [glioblastoma, colorectal, lung]
+    modality: [CAR-T, ADC]
+    normal_tissue_risk: 0.265
+    bottleneck: Skin and gut toxicity ceiling; vIII variant is tumour-specific but rarer.

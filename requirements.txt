@@ -1,0 +1,18 @@
+pandas>=2.0
+pyarrow>=14.0
+duckdb>=1.0
+pyyaml>=6.0
+numpy>=1.24
+fastapi>=0.110
+uvicorn>=0.27
+
+# Optional, only needed for real single-cell input:
+# anndata>=0.10
+# scanpy>=1.10
+
+# Optional, only needed on the GPU box for real inference:
+# torch
+# transformers>=4.45
+# vllm
+# accelerate
+# bitsandbytes   # 4-bit loading on a 16GB card

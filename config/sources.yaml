@@ -1,0 +1,77 @@
+# Where the real data comes from.
+#
+# URLs move between releases. Each entry says how to find the CURRENT link if
+# the default 404s -- check rather than trusting the default.
+#
+# LICENCES matter here, because you intend to sell this:
+#   Tahoe-100M  CC0 1.0        no restrictions. Safe to redistribute.
+#   DepMap      CC BY 4.0      attribution only. Safe with credit.
+#   ChEMBL      CC BY-SA       share-alike. Redistributing derived tables inside
+#                              a closed product is a real question -- ship a
+#                              fetch script instead of baked-in data.
+#   HPA         CC BY-SA       same caution as ChEMBL.
+# Confirm all four before shipping a self-hosted container.
+
+chembl:
+  # Small-molecule library with canonical SMILES.
+  # Easiest route is the web API (no bulk download, no licence copy shipped).
+  api: "https://www.ebi.ac.uk/chembl/api/data/molecule.json"
+  filter: "max_phase >= 2"
+  find_current: "https://www.ebi.ac.uk/chembl/ -> API docs"
+  note: >
+    Pull max_phase 2-4 only. ~5-6k molecules, which is already more than a free
+    GPU quota can screen -- prioritise by mechanism before running.
+
+depmap:
+  # neu-arm contexts: baseline expression of tumour cell lines.
+  file: "OmicsExpressionProteinCodingGenesTPMLogp1.csv"
+  find_current: "https://depmap.org/portal/data_page/?tab=allData -> current release"
+  note: >
+    Download manually (the portal gates direct links). Rows are models
+    (ACH-xxxxxx), columns are 'SYMBOL (ENTREZ)'. build_contexts.py strips the
+    Entrez suffix and maps ACH ids to names via Model.csv.
+  model_file: "Model.csv"
+
+hpa:
+  # Safety axis: how broadly the target is expressed in normal tissue.
+  url: "https://www.proteinatlas.org/download/normal_tissue.tsv.zip"
+  find_current: "https://www.proteinatlas.org/about/download"
+  note: >
+    Columns: Gene, Gene name, Tissue, Cell type, Level, Reliability.
+    build_safety.py converts Level (High/Medium/Low/Not detected) across
+    tissues into a 0-1 breadth score.
+
+gtex:
+  url: "https://storage.googleapis.com/adult-gtex/bulk-gex/v8/rna-seq/GTEx_Analysis_2017-06-05_v8_RNASeQCv1.1.9_gene_median_tpm.gct.gz"
+  find_current: "https://gtexportal.org/home/downloads/adult-gtex/bulk_tissue_expression"
+  note: Optional cross-check on HPA; bulk median TPM per tissue.
+
+pos_arm_scrnaseq:
+  # The hard one. Tumour scRNA-seq WITH immune cells present.
+  # No single URL -- these are per-study GEO accessions.
+  find_current: >
+    CELLxGENE Discover (cellxgene.cziscience.com) is the best starting point:
+    curated, already in .h5ad, consistent gene symbols. Search your indication,
+    filter to samples containing T/NK/myeloid cells. GEO is the fallback when
+    CELLxGENE lacks your indication, but expect per-study cleanup.
+  thyroid_note: >
+    For the GPNMB replication: several public ATC/PTC single-cell studies
+    include immune compartments. Prefer PTC or less-exhausted ATC samples for
+    the pos arm -- terminally exhausted samples have little signal left to
+    amplify.
+
+tahoe:
+  # Only needed if diagnosis says CONTEXT failure and you go to QLoRA.
+  hf: "tahoebio/Tahoe-100m"
+  licence: "CC0 1.0"
+  note: >
+    100M+ cells, 50 cancer lines, 1,100+ small molecules. Stream it
+    (load_dataset(..., streaming=True)); do not try to download it whole.
+
+cellgemma_assets:
+  # Ships with the model weights. REQUIRED for correct prompts.
+  mean_delta_global: "decoders/tahoe/mean_delta_global.json"
+  kg_sentences: "kg_sentences.json"
+  note: >
+    Use the decoder matching your assay: tahoe for small molecules,
+    k562 for CRISPR knockdowns.

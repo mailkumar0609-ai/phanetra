@@ -1,0 +1,6 @@
+compound,smiles,concentration,mechanism,max_phase,chembl_id
+NVP-BHG712,Cc1ccc(C(=O)Nc2cccc(C(F)(F)F)c2)cc1Nc1nc(-c2cccnc2)nc2c1cnn2C,0.5 uM,EphB4 / VEGFR2 kinase inhibitor,0.0,CHEMBL3752910
+MARIMASTAT,CNC(=O)[C@@H](NC(=O)[C@H](CC(C)C)[C@H](O)C(=O)NO)C(C)(C)C,0.5 uM,broad matrix metalloproteinase inhibitor,3.0,CHEMBL279785
+DMH-1,CC(C)Oc1ccc(-c2cnc3c(-c4ccnc5ccccc45)cnn3c2)cc1,0.5 uM,BMP type I receptor (ALK2/3) inhibitor,0.0,CHEMBL2385597
+TESAGLITAZAR,CCO[C@@H](Cc1ccc(OCCc2ccc(OS(C)(=O)=O)cc2)cc1)C(=O)O,0.5 uM,PPAR alpha/gamma dual agonist,3.0,CHEMBL282686
+TGX-221,Cc1cc([C@@H](C)Nc2ccccc2)c2nc(N3CCOCC3)cc(=O)n2c1,0.5 uM,PI3K beta inhibitor,0.0,CHEMBL1957875
