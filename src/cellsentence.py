@@ -9,6 +9,16 @@ prompt carries two ranked gene lists:
 `mean_delta_global.json` ships with the decoders (decoders/<dataset>/), matched
 to your assay -- `tahoe` for small molecules, `k562` for CRISPR knockdowns.
 
+EXPRESSION SPACE MATTERS. The card specifies: pseudobulk raw counts, subset to
+protein-coding genes, library-size normalize, then log1p. `mean_delta_global`
+is expressed in that same space, so `max(0, control + mean_delta)` is only
+meaningful if your control is too. Ranking alone is invariant to monotonic
+transforms, so a wrong scale does NOT break `Source:` -- it silently corrupts
+`Mean Global prediction:`, which is the half that carries the baseline. This
+module warns if the values do not look like log1p.
+
+Gene symbols are uppercased: the card requires uppercase HGNC symbols.
+
 Contexts are split into two arms:
   pos  immune-context-positive (tumour with TIL infiltration / weak IFN tone)
   neu  immune-context-neutral  (isolated tumour line)
@@ -30,7 +40,22 @@ TOP_K = 1000  # fixed by the CellGemma prompt spec
 def _sentence(expr: pd.Series, top_k: int = TOP_K) -> str:
     """Positively expressed genes, highest first, as a space-separated sentence."""
     e = expr[expr > 0].sort_values(ascending=False)
-    return " ".join(str(g) for g in e.index[:top_k])
+    return " ".join(str(g).upper() for g in e.index[:top_k])
+
+
+def _check_log1p(expr: pd.Series, label: str) -> None:
+    """log1p of library-normalised counts tops out around 8-12.
+
+    Raw TPM or counts run into the thousands. Catching that here is the
+    difference between a correct baseline and a meaningless one.
+    """
+    mx = float(expr.max())
+    if mx > 30:
+        print(
+            f"WARNING: {label} max value is {mx:,.0f}, which does not look like log1p.\n"
+            "         Mean Global prediction will be wrong. Apply library-size\n"
+            "         normalisation then log1p before building contexts."
+        )
 
 
 def _mean_global(expr: pd.Series, mean_delta: pd.Series | None, top_k: int = TOP_K) -> str:
@@ -45,8 +70,11 @@ def load_mean_delta(path: str | None) -> pd.Series | None:
         return None
     obj = json.loads(Path(path).read_text())
     if isinstance(obj, dict) and "genes" in obj and "deltas" in obj:
-        return pd.Series(obj["deltas"], index=obj["genes"], dtype=float)
-    return pd.Series(obj, dtype=float)
+        s = pd.Series(obj["deltas"], index=obj["genes"], dtype=float)
+    else:
+        s = pd.Series(obj, dtype=float)
+    s.index = [str(g).upper() for g in s.index]   # card: uppercase HGNC symbols
+    return s
 
 
 def groups_from_h5ad(path: str, group_key: str, arm_key: str):
@@ -101,6 +129,9 @@ def main() -> None:
     n = 0
     with out.open("w") as fh:
         for line, arm, n_cells, expr in src:
+            expr.index = [str(g).upper() for g in expr.index]
+            if n == 0:
+                _check_log1p(expr, f"{line} ({arm})")
             fh.write(
                 json.dumps(
                     {

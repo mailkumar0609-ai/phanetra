@@ -16,13 +16,17 @@ import backends as B
 def test_section_order():
     p = B.build_prompt(B.drug_block("Vorinostat", "ONC(=O)CCCCCCC(=O)Nc1ccccc1", "1 uM"),
                        "ACTB GAPDH MSLN", "ACTB GAPDH B2M")
-    secs = p.split("\n\n")
+    secs = p.replace("\nTarget: ", "\n\nTarget: ").split("\n\n")
     assert secs[0] == B.PREAMBLE, "preamble must come first, verbatim"
     assert secs[1].startswith("Drug name:"), "perturbation metadata before Source:"
     assert "Drug SMILES:" in secs[1] and "Concentration:" in secs[1]
     assert secs[2].startswith("Source: ")
     assert secs[3].startswith("Mean Global prediction: ")
     assert secs[4] == "Target: ", "Target: must be last with nothing after it"
+    # the card separates the first four sections with blank lines but uses a
+    # SINGLE newline before Target:. Verified against the official build_prompt.
+    assert p.endswith("Mean Global prediction: ACTB GAPDH B2M\nTarget: "), repr(p[-50:])
+    assert "\n\nTarget: " not in p, "double newline before Target: is wrong"
     assert "<|think|>" not in p and "system" not in p.lower().split("source:")[0][:40]
     print("ok  section order and labels")
 
@@ -51,9 +55,20 @@ def test_parser_ignores_noise():
     print("ok  parser ignores non-gene tokens")
 
 
+def test_parser_rejects_mid_word_signs():
+    """'1.5-fold' must not become a downregulated gene called FOLD.
+
+    The card splits on whitespace and keeps tokens that START with + or -.
+    A regex over the whole string does not, and quietly invents genes."""
+    r = B.parse_response("changed 1.5-fold and 2+ULK1 here +MSLN", ["FOLD", "ULK1", "MSLN"])
+    assert r["FOLD"] == 0.0 and r["ULK1"] == 0.0, r
+    assert r["MSLN"] > 0
+    print("ok  parser ignores signs inside words")
+
+
 def test_decay_range():
     long_text = " ".join(f"+G{i}" for i in range(1000)) + " +MSLN"
-    r = B.parse_response(long_text + " +MSLN", ["MSLN"])
+    r = B.parse_response(long_text, ["MSLN"] + [f"G{i}" for i in range(1000)])
     assert 0 < r["MSLN"] < 0.03, "rank 1000 should decay to near zero"
     print("ok  rank decay spans the 1,000-gene list")
 

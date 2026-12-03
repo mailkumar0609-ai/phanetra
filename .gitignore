@@ -16,10 +16,14 @@ out/*.duckdb
 # needs a 74MB GEO download plus scanpy). Everything else regenerates cheaply.
 out/validation.csv
 
-# Model weights and decoder assets (ship with CellGemma, not with us)
-decoders/
-*.safetensors
+# CellGemma's own weights are not ours to vendor
 *.gguf
+model-0000*.safetensors
+
+# assets/tahoe IS committed: the decoder is 12KB and mean_delta_global 680KB,
+# both Apache 2.0, and without them every prompt carries the wrong baseline.
+# Anything else downloaded from the model repo stays out.
+decoders/
 
 # Python
 __pycache__/

@@ -10,8 +10,13 @@ So this script, per sample:
   2. measures the immune fraction, and REJECTS the sample if it is too low --
      a sample with no immune cells has no immune signalling to amplify, so it
      is a neu-arm context mislabelled, and would quietly destroy the contrast
-  3. averages the tumour/epithelial cells only
-  4. emits one context record per sample
+  3. PSEUDOBULKS the tumour cells -- sums raw counts, then library-size
+     normalises, then log1p, in that order. The order is not cosmetic: the
+     card specifies pseudobulk-then-normalise, and mean_delta_global is
+     expressed in that space. Normalising per cell and averaging the logs
+     gives a different scale, which silently corrupts the Mean Global
+     prediction half of every prompt.
+  4. emits one context record per sample, with uppercase HGNC symbols
 
 Input: 10x .h5 files (CellRanger filtered_feature_bc_matrix.h5) or .h5ad.
 
@@ -26,6 +31,7 @@ from __future__ import annotations
 import argparse
 import glob
 import json
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -65,11 +71,22 @@ def main() -> None:
                    help="log-normalised marker score above which a cell is called")
     p.add_argument("--top-k", type=int, default=1000)
     p.add_argument("--arm", default="pos")
+    p.add_argument("--mean-delta-global", help="assets/tahoe/mean_delta_global.json")
     p.add_argument("--out", required=True)
     a = p.parse_args()
 
     import scanpy as sc
     import pandas as pd
+
+    mean_delta = None
+    if a.mean_delta_global:
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+        from decoder import load_mean_delta
+        mean_delta = load_mean_delta(a.mean_delta_global)
+        print(f"mean_delta_global: {len(mean_delta)} genes\n")
+    else:
+        print("WARNING: no --mean-delta-global; Mean Global prediction will be a "
+              "fallback copy of Source and predictions will be wrong.\n")
 
     files = sorted(glob.glob(a.inputs))
     if not files:
@@ -80,6 +97,9 @@ def main() -> None:
     for f in files:
         name = Path(f).stem.replace("_filtered_feature_bc_matrix", "")
         ad = load(f)
+        raw = ad.copy()            # keep raw counts for the pseudobulk below
+
+        # marker calling works on per-cell normalised values
         sc.pp.normalize_total(ad, target_sum=1e4)
         sc.pp.log1p(ad)
 
@@ -100,11 +120,30 @@ def main() -> None:
                   "-- too few tumour cells")
             continue
 
-        mean = pd.Series(
-            np.asarray(ad.X[tumour_only].mean(axis=0)).ravel(), index=ad.var_names
-        )
+        # pseudobulk: SUM raw counts over the tumour cells, then normalise,
+        # then log1p -- the order the model card specifies.
+        counts = np.asarray(raw.X[tumour_only].sum(axis=0)).ravel()
+        total = counts.sum()
+        if total <= 0:
+            rejected.append((name, "zero counts in tumour cells"))
+            print(f"  REJECT {name:<12} zero counts")
+            continue
+        pseudo = np.log1p(counts / total * 1e4)
+        mean = pd.Series(pseudo, index=[str(g).upper() for g in raw.var_names])
+        mean = mean.groupby(level=0).max()          # collapse duplicate symbols
         expressed = mean[mean > 0].sort_values(ascending=False)
         sentence = " ".join(str(g) for g in expressed.index[: a.top_k])
+
+        # Mean Global prediction: max(0, control + mean_delta_global), ranked
+        # the same way. Without the real delta file this degrades to the
+        # control sentence, which makes the model predict a residual against
+        # the wrong baseline.
+        if mean_delta is not None:
+            shifted = (mean + pd.Series(mean_delta).reindex(mean.index).fillna(0.0)).clip(lower=0)
+            mg = shifted[shifted > 0].sort_values(ascending=False)
+            mean_global = " ".join(str(g) for g in mg.index[: a.top_k])
+        else:
+            mean_global = sentence
 
         records.append({
             "context": f"{a.arm}__{name}",
@@ -113,7 +152,7 @@ def main() -> None:
             "n_cells": n_tum,
             "immune_fraction": round(immune_frac, 3),
             "source": sentence,
-            "mean_global": sentence,  # replaced when --mean-delta-global is used
+            "mean_global": mean_global,
         })
         print(f"  keep   {name:<12} immune {immune_frac:5.1%}  tumour {n_tum:>5}")
 
@@ -129,10 +168,8 @@ def main() -> None:
     print(f"\nwrote {len(records)} pos contexts to {out}")
     if rejected:
         print(f"rejected {len(rejected)}: " + "; ".join(f"{n} ({w})" for n, w in rejected))
-    print(
-        "\nNOTE: mean_global currently duplicates source. Re-run cellsentence.py with\n"
-        "      --mean-delta-global decoders/tahoe/mean_delta_global.json before a real screen."
-    )
+    if mean_delta is None:
+        print("\nNOTE: rerun with --mean-delta-global before any real screen.")
 
 
 if __name__ == "__main__":

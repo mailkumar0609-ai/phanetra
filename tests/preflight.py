@@ -80,11 +80,29 @@ for f in ["out/contexts_gpnmb.jsonl", "out/contexts_pos.jsonl", "out/contexts_ne
         check("source sentences ~1000 genes", all(300 <= n <= 1000 for n in lens),
               f"min {min(lens)} max {max(lens)}")
         fallback = sum(r["source"] == r["mean_global"] for r in recs)
-        check("mean_global is a FALLBACK (needs the real file)", True,
-              f"{fallback}/{len(recs)} identical to source -- supply "
-              "--mean-delta-global before the real run")
+        check("mean_global built from the REAL mean_delta_global", fallback == 0,
+              f"{fallback}/{len(recs)} still identical to source"
+              if fallback else "all contexts use the tahoe baseline")
 
-section("5. notebooks")
+section("5. decoder assets")
+from decoder import ExpressionDecoder, load_mean_delta, reconstruct
+import numpy as np
+try:
+    dec = ExpressionDecoder.load(ROOT / "assets/tahoe")
+    check("tahoe decoder loads", True, f"hidden {dec.hidden_dims}")
+    md = load_mean_delta(ROOT / "assets/tahoe/mean_delta_global.json")
+    check("mean_delta_global present", len(md) > 10000, f"{len(md)} genes")
+    g = ["ACTB", "GPNMB", "ERBB2"]
+    ctrl = np.array([8.0, 0.4, 3.0], dtype=np.float32)
+    base = np.maximum(0.0, ctrl + np.array([md.get(x, 0.0) for x in g], dtype=np.float32))
+    pred, lfc = reconstruct("+GPNMB -ERBB2", g, ctrl, base, dec)
+    check("decoder produces calibrated deltas",
+          lfc[1] > 0 and lfc[2] < 0 and (pred >= 0).all(),
+          f"GPNMB {lfc[1]:+.3f}, ERBB2 {lfc[2]:+.3f} ln-fold")
+except Exception as e:
+    check("tahoe decoder", False, f"{type(e).__name__}: {e}")
+
+section("6. notebooks")
 for nb in ["notebooks/cellgemma_smoke_test.ipynb", "notebooks/gpnmb_replication_screen.ipynb"]:
     p = ROOT / nb
     try:
@@ -103,7 +121,7 @@ for nb in ["notebooks/cellgemma_smoke_test.ipynb", "notebooks/gpnmb_replication_
     except Exception as e:
         check(f"{nb} valid", False, str(e))
 
-section("6. end-to-end pipeline (mock backend)")
+section("7. end-to-end pipeline (mock backend)")
 import tempfile
 tmp = Path(tempfile.mkdtemp())
 cmds = [
@@ -132,7 +150,7 @@ if ok:
     e = float(v["enrichment@20"].iloc[0])
     check("harness recovers planted hits", e >= 3.0, f"enrichment@20 = {e}x")
 
-section("7. GPU budget")
+section("8. GPU budget")
 ctx = sum(1 for _ in (ROOT / "out/contexts_gpnmb.jsonl").open())
 for sec in (10, 20, 40):
     h = len(lib) * ctx * 2 * sec / 3600

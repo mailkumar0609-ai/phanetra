@@ -7,13 +7,11 @@ The whole product depends on ONE contract:
 where signed_shift > 0 means the gene is predicted to rise relative to the
 dataset-wide mean response.
 
-STATUS: the prompt format below is now the documented CellGemma format, taken
-from Google's official inference docs (gemma.ai/models/cellgemma/inference).
-Three things still need checking against the model card before a production
-screen -- each is marked VERIFY in the code:
-  1. exact whitespace/newlines inside the fixed preamble
-  2. the `<turn|>` token id lookup on your tokenizer build
-  3. whether you want stage 2 (ExpressionDecoder) for calibrated deltas
+STATUS: VERIFIED against the official model card
+(huggingface.co/google/cellgemma-e4b, README.md "Getting Started").
+The preamble, section order, separators, chat wrap, sampling parameters and
+output parsing below all match Google's reference implementation exactly.
+tests/test_prompt.py asserts this and will fail if anyone "tidies" it.
 
 Key facts the format encodes:
   * CellGemma is NOT conversational. No system prompt, no <|think|> token --
@@ -26,15 +24,13 @@ Key facts the format encodes:
 from __future__ import annotations
 
 import hashlib
-import re
 from typing import Dict, List, Protocol
 
 MODEL_ID = "google/cellgemma-e4b"
 TOP_K_GENES = 1000  # the docs specify top 1,000 for both Source and Mean Global
 
-# VERIFY(1): the docs quote the preamble in four pieces. Joined with single
-# spaces here. Confirm the exact separators in the card's own build_prompt
-# before a production run -- it is a fixed string and must not be reworded.
+# Verified character-for-character against the model card. Do NOT reword:
+# CellGemma was trained on a fixed template and changes degrade predictions.
 PREAMBLE = (
     "Examine how the single-cell sample, captured in 'Source:', responds transcriptionally "
     "to the perturbation under the stated experimental conditions. "
@@ -59,48 +55,57 @@ def drug_block(name: str, smiles: str, concentration: str = "0.5 uM") -> str:
 
 
 def build_prompt(perturbation: str, source_genes: str, mean_global_genes: str) -> str:
-    """Assemble in the documented order, sections separated by blank lines.
+    """Assemble exactly as the model card does.
 
-    1 preamble  2 perturbation metadata  3 Source:  4 Mean Global prediction:
-    5 'Target: ' as the final line with nothing after it.
+    Note the separators: blank lines between the first four sections, but a
+    SINGLE newline before "Target: ". That asymmetry is in Google's reference
+    build_prompt and is not a typo -- the model was trained on it.
     """
-    return "\n\n".join(
-        [
-            PREAMBLE,
-            perturbation,
-            f"Source: {source_genes}",
-            f"Mean Global prediction: {mean_global_genes}",
-            "Target: ",
-        ]
+    return (
+        f"{PREAMBLE}\n\n{perturbation}\n\n"
+        f"Source: {source_genes}\n\n"
+        f"Mean Global prediction: {mean_global_genes}\n"
+        "Target: "
     )
 
 
 # --------------------------------------------------------------------------
 # Output parsing
 # --------------------------------------------------------------------------
-TOKEN_RE = re.compile(r"([+-])([A-Za-z0-9][A-Za-z0-9._-]{0,20})")
-
-
 def parse_response(text: str, genes_of_interest, decay: float = 0.004) -> Dict[str, float]:
-    """`+GENE -GENE ...` ranked by magnitude -> signed score per gene.
+    """`+GENE -GENE ...` -> signed score per gene, matching the card's parser.
 
-    Without the ExpressionDecoder we have ranks, not calibrated deltas, so
-    magnitude is derived from rank position: first-listed genes carry the
-    largest shift. exp(-decay * rank) gives a smooth 1.0 -> ~0.02 falloff over
-    1,000 positions. A gene the model does not list scores 0 -- meaning 'no
-    predicted residual', which is the correct reading.
+    The card splits on whitespace and keeps tokens that START with + or -,
+    uppercased, discarding anything not in the gene list. A looser regex over
+    the whole string would match inside ordinary text -- "1.5-fold" would
+    yield a downregulated gene called FOLD.
 
-    For calibrated log-fold changes, run stage 2 (ExpressionDecoder, matched to
-    your assay: `tahoe` for drugs, `k562` for CRISPR) and use its deltas here
-    instead.
+    Rank is counted WITHIN each direction, as the official decoder features
+    do (rank, len(up), len(down) per list), not across the combined output.
+    Magnitude decays with rank: earlier genes carry larger residual changes.
+
+    For calibrated log-fold changes rather than rank proxies, run the
+    ExpressionDecoder (see scripts/train_decoder.py).
     """
     import math
 
-    wanted = set(genes_of_interest)
-    out: Dict[str, float] = {g: 0.0 for g in wanted}
-    for rank, (sign, gene) in enumerate(TOKEN_RE.findall(text)):
-        if gene in wanted and out[gene] == 0.0:
-            out[gene] = (1.0 if sign == "+" else -1.0) * math.exp(-decay * rank)
+    wanted = {g.upper() for g in genes_of_interest}
+    out: Dict[str, float] = {g: 0.0 for g in genes_of_interest}
+    upper_to_orig = {g.upper(): g for g in genes_of_interest}
+
+    tokens = text.split()
+    up = [t[1:].upper() for t in tokens if t.startswith("+")]
+    down = [t[1:].upper() for t in tokens if t.startswith("-")]
+
+    for sign, lst in ((1.0, up), (-1.0, down)):
+        rank = 0
+        for g in lst:
+            if g not in wanted:
+                continue
+            key = upper_to_orig[g]
+            if out[key] == 0.0:
+                out[key] = sign * math.exp(-decay * rank)
+            rank += 1
     return out
 
 
@@ -163,7 +168,7 @@ class CellGemmaBackend:
         self,
         model_id: str = MODEL_ID,
         four_bit: bool = False,
-        max_new_tokens: int = 8192,
+        max_new_tokens: int = 8192,   # the card's default; output is ~1k genes
         n_samples: int = 3,
         temperature: float = 0.7,
         top_k: int = 64,
@@ -202,7 +207,7 @@ class CellGemmaBackend:
                 kw["torch_dtype"] = torch.bfloat16
             self.tok = AutoTokenizer.from_pretrained(model_id, trust_remote_code=True)
             self.model = AutoModelForCausalLM.from_pretrained(model_id, **kw)
-            # VERIFY(2): stop on BOTH eos and the <turn|> token, per the docs.
+            # Stop on BOTH eos and <turn|>, as the card's generate() does.
             turn_id = self.tok.convert_tokens_to_ids("<turn|>")
             self.eos_ids = [self.tok.eos_token_id]
             if turn_id is not None and turn_id >= 0:
@@ -232,6 +237,7 @@ class CellGemmaBackend:
                 gen = self.model.generate(
                     **ids,
                     do_sample=True,
+                    pad_token_id=self.tok.pad_token_id,
                     temperature=self.temperature,
                     top_k=self.top_k,
                     top_p=self.top_p,

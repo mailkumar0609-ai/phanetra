@@ -275,8 +275,12 @@ def cmd_depmap(a) -> None:
         expr = expr.loc[keep]
         print(f"kept {len(keep)} lines: {keep}")
 
-    # DepMap is log2(TPM+1); undo so ranking matches raw expression ordering
-    mat = (2 ** expr - 1).clip(lower=0).T.round(3)
+    # DepMap ships log2(TPM+1). CellGemma wants log1p (natural log) of
+    # library-size-normalised expression, because mean_delta_global lives in
+    # that space. Ranking is invariant to the base, but Mean Global prediction
+    # is NOT -- so convert properly: log2 -> TPM -> ln(TPM+1).
+    tpm = (2 ** expr - 1).clip(lower=0)
+    mat = np.log1p(tpm).T.round(4)
     mat.index.name = "gene"
     mat.to_csv(DATA / "depmap_matrix.csv")
 
@@ -284,7 +288,8 @@ def cmd_depmap(a) -> None:
         {"cell_id": mat.columns, "cell_line": mat.columns, "arm": "neu"}
     )
     groups.to_csv(DATA / "depmap_groups.csv", index=False)
-    print(f"wrote data/depmap_matrix.csv ({mat.shape[0]} genes x {mat.shape[1]} lines)")
+    print(f"wrote data/depmap_matrix.csv ({mat.shape[0]} genes x {mat.shape[1]} lines), "
+          f"log1p space, max {float(mat.max().max()):.1f}")
     print("wrote data/depmap_groups.csv (all arm=neu)")
     print("\nnext: python src/cellsentence.py --matrix data/depmap_matrix.csv "
           "--groups data/depmap_groups.csv --mean-delta-global <path> --out out/contexts_neu.jsonl")

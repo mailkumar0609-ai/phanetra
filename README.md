@@ -57,6 +57,43 @@ The mock backend returns deterministic pseudo-predictions. It proves the
 plumbing, the scoring and the UI work. **It is not biology** — the 12x
 enrichment it reports is measuring that planted truth comes back out, nothing more.
 
+## Verified against the model card
+
+Everything below the model boundary is checked against Google's reference
+implementation, not inferred. `tests/test_prompt.py` and
+`tests/simulate_notebook.py` assert it and fail if anyone "tidies" it.
+
+Three bugs that comparison caught, each of which fails silently:
+
+1. **`\n\n` before `Target:`** where the card uses a single `\n`. The first
+   four sections are separated by blank lines, `Target:` is not. CellGemma was
+   trained on that asymmetry.
+2. **A regex parser** that read `1.5-fold` as a downregulated gene called
+   `FOLD`. The card splits on whitespace and keeps tokens that *start* with
+   `+`/`-`.
+3. **Wrong expression space.** `mean_delta_global` lives in log1p of
+   library-normalised counts. Ranking is invariant to the transform, so
+   `Source:` looked fine while `Mean Global prediction:` was quietly
+   meaningless. DepMap log2(TPM+1) now converts properly, and the pos arm
+   pseudobulks raw counts *before* normalising, as the card specifies.
+
+## Stage 2: the decoder (no training needed)
+
+CellGemma is two stages. Stage 1 emits ranked `+GENE`/`-GENE`; stage 2 turns
+ranks into real deltas. Google ships a trained decoder per assay, and `tahoe`
+is for small-molecule screens in cancer lines — exactly this use case. It is
+**12 KB** and runs on CPU.
+
+`src/decoder.py` is a faithful numpy reimplementation of the card's
+`ExpressionDecoder`, verified against Google's actual weights: BatchNorm,
+three ReLU layers, and the ELU-like output transform that keeps
+`baseline + delta >= 0`. Tested output on a log1p control — GPNMB +0.100,
+ERBB2 -0.332 ln-fold, no negative expression.
+
+So the earlier advice stands and gets cheaper: **do not train anything.** The
+decoder you need already exists. Train one only if your assay stops matching
+`tahoe` — a different normalisation or sequencing technology, per the card.
+
 ## The prompt format (implemented)
 
 CellGemma is **not conversational**. It predicts the *residual* from a

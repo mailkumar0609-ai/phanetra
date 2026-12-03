@@ -15,6 +15,7 @@ Run: python tests/simulate_notebook.py
 from __future__ import annotations
 
 import json
+import pathlib
 import sys
 import types
 from pathlib import Path
@@ -101,8 +102,19 @@ def install_stubs() -> None:
     sys.modules["transformers"] = tf
 
     hub = types.ModuleType("huggingface_hub")
-    hub.model_info = lambda rid: types.SimpleNamespace(id=rid, siblings=[1] * 12)
+    hub.model_info = lambda rid: types.SimpleNamespace(id=rid, siblings=[1] * 51, gated=False)
     hub.login = lambda *a, **k: None
+
+    def _snapshot(_rid, allow_patterns=None, **_k):
+        """Fake the decoder-asset download into a temp tree."""
+        import json as _j, tempfile
+        root = tempfile.mkdtemp()
+        for ds in ("tahoe", "k562", "sciplex"):
+            d = pathlib.Path(root) / "decoders" / ds
+            d.mkdir(parents=True, exist_ok=True)
+            (d / "mean_delta_global.json").write_text(_j.dumps({"ACTB": 0.1, "GPNMB": -0.2}))
+        return root
+    hub.snapshot_download = _snapshot
     sys.modules["huggingface_hub"] = hub
 
 
@@ -144,6 +156,8 @@ def main() -> int:
         ck("prompt uses the documented chat wrap",
            p.startswith("<bos><|turn>user\n") and p.endswith("<|turn>model\n"))
         ck("prompt ends with 'Target: ' before the wrap", "Target: <turn|>" in p)
+        ck("SINGLE newline before Target: (card's separator, not a typo)",
+           "\nTarget: " in p and "\n\nTarget: " not in p)
         ck("Source: precedes Mean Global prediction:",
            0 < p.index("Source:") < p.index("Mean Global prediction:"))
         ck("drug block present with units",

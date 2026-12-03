@@ -8,6 +8,7 @@ container.
 | Source | Used for | Licence | Can it ship inside a paid product? |
 |---|---|---|---|
 | **CellGemma** (Google DeepMind) | the model itself | Apache 2.0 | **Yes.** Commercial use permitted, no share-alike. Keep the attribution. |
+| **`assets/tahoe/`** (Google DeepMind) | stage-2 decoder + `mean_delta_global` | Apache 2.0 | **Yes.** Vendored here (692 KB) because without the baseline every prompt is wrong. |
 | **Tahoe-100M** (Vevo / Arc Institute) | optional decoder or LoRA training | CC0 1.0 | **Yes.** Public domain dedication, no restrictions at all. |
 | **DepMap / CCLE** (Broad Institute) | `neu` arm cell-line expression | CC BY 4.0 | **Yes, with attribution.** Credit the Broad and the release version. |
 | **ChEMBL** (EMBL-EBI) | compound library, SMILES | CC BY-SA | **Caution.** Share-alike attaches to derived databases. Ship `scripts/build_data.py` and let the customer fetch, rather than baking the table in. |
