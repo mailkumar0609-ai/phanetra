@@ -91,7 +91,9 @@ def parse(txt):
         elif t.startswith("-") and t[1:]: dn.append(t[1:].upper())
     return up, dn
 
-OUT = "/kaggle/working/phanetra_gpnmb.jsonl"
+OUTDIR = next((d for d in ("/kaggle/working", "/content") if os.path.isdir(d)), ".")
+OUT = os.path.join(OUTDIR, "phanetra_gpnmb.jsonl")
+print("checkpoint:", OUT, flush=True)
 done = set()
 if os.path.exists(OUT):
     for ln in open(OUT):
@@ -159,7 +161,7 @@ for lift, k, p, n in out:
 
 C3 = C3.replace("__BLOB__", blob)
 
-MD = """# Phanetra — GPNMB CAR-T antigen booster screen
+MD_KAGGLE = """# Phanetra — GPNMB CAR-T antigen booster screen
 
 Replication of a published GPNMB-booster result using Google's CellGemma,
 scored as a **conditional lift**: the response in immune-rich tumour samples
@@ -174,6 +176,16 @@ Expected: `NVP-BHG712` at or near the top; `MARIMASTAT` and `DMH-1` mid;
 Runtime ≈ 1.9 h. Every generation prints a `REC` line, so results survive
 the session dying."""
 
+MD_COLAB = MD_KAGGLE.replace(
+    """**Before running:** Settings → Accelerator → **GPU T4 x2**, and Settings →
+**Internet: On** (needed to download the model).""",
+    """**Before running:** Runtime → Change runtime type → **T4 GPU**, then Runtime → Run all.
+
+Free-tier GPU quota is a few hours a day and is **not** restored by reconnecting;
+if you see "Cannot connect to GPU backend", the allowance is spent — wait, or
+run this same file on Kaggle, which allows ~30 GPU-hours a week.""")
+
+
 def cell(src, kind="code"):
     lines = src.split("\n")
     src_list = [l + "\n" for l in lines[:-1]] + [lines[-1]]
@@ -182,14 +194,18 @@ def cell(src, kind="code"):
                 "outputs": [], "source": src_list}
     return {"cell_type": "markdown", "metadata": {}, "source": src_list}
 
-nb = {
-    "cells": [cell(MD, "markdown"), cell(C1), cell(C2), cell(C3)],
+def build(md):
+  return {
+    "cells": [cell(md, "markdown"), cell(C1), cell(C2), cell(C3)],
     "metadata": {
         "kernelspec": {"display_name": "Python 3", "language": "python", "name": "python3"},
         "language_info": {"name": "python"},
         "accelerator": "GPU",
     },
     "nbformat": 4, "nbformat_minor": 4,
-}
-open("notebooks/phanetra_gpnmb_kaggle.ipynb", "w").write(json.dumps(nb, indent=1))
-print("written, bytes:", len(json.dumps(nb)))
+  }
+
+for name, md in (("kaggle", MD_KAGGLE), ("colab", MD_COLAB)):
+    path = "notebooks/phanetra_gpnmb_%s.ipynb" % name
+    open(path, "w").write(json.dumps(build(md), indent=1))
+    print("written", path)
