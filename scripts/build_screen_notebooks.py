@@ -116,18 +116,26 @@ with torch.no_grad():
 assert torch.isfinite(lg).all(), "NON-FINITE LOGITS - wrong dtype"
 print("health check PASSED | logits [%.1f, %.1f]" % (lg.min(), lg.max()), flush=True)'''
 
-C3 = '''# Phanetra - GPNMB conditional-lift screen (30 compounds x 6 contexts).
+C3 = '''# Phanetra - GPNMB conditional-lift screen, DETERMINISTIC readout.
+#
+# The first screen sampled 256 tokens and asked whether GPNMB appeared in the
+# list. That failed for reasons unrelated to biology: GPNMB was named in 2% of
+# short outputs but 34% of outputs truncated at the cap, so the score tracked
+# how many genes the model happened to emit. One sample at temperature 0.7 is
+# close to a coin flip.
+#
+# This scores GPNMB directly: teacher-force "+GPNMB" after the prompt and read
+# its log-probability. One forward pass per (compound, context). No sampling,
+# no truncation, no dependence on list length. Reported as a DIFFERENCE between
+# arms for the same compound, so GPNMB's (large, uninteresting) baseline
+# propensity cancels:
+#
+#     lift = mean_pos logP(+GPNMB) - mean_neu logP(+GPNMB)
 import os, json, time, gc, zlib, base64, torch
 
 D = json.loads(zlib.decompress(base64.b64decode("__BLOB__")).decode())
+TARGET = "GPNMB"
 
-W = ["GPNMB","MSLN","ERBB2","CD276","CLDN18","DLL3","TACSTD2","EGFR",
-     "HLA-A","HLA-B","HLA-C","B2M","TAP1","TAP2","NLRC5","PSMB8","PSMB9",
-     "IL2","IFNG","GZMB","PRF1","TNF","IL7R","TCF7","SELL","BCL2"]
-
-# Exact prompt format from the CellGemma model card. CellGemma predicts a
-# RESIDUAL from a dataset-wide mean, so both Source: and Mean Global
-# prediction: are required. Note the SINGLE newline before "Target:".
 PRE = ("Examine how the single-cell sample, captured in 'Source:', responds transcriptionally "
        "to the perturbation under the stated experimental conditions. "
        "You are given the dataset-wide average prediction in 'Mean Global prediction:' "
@@ -137,18 +145,29 @@ def build(pert, src, mg):
     return (PRE + "\\n\\n" + pert + "\\n\\nSource: " + src +
             "\\n\\nMean Global prediction: " + mg + "\\nTarget: ")
 
-def parse(txt):
-    # Whitespace split, keep only tokens starting +/-. A regex here invents
-    # genes ("1.5-fold" -> FOLD).
-    up, dn = [], []
-    for t in txt.split():
-        if t.startswith("+") and t[1:]: up.append(t[1:].upper())
-        elif t.startswith("-") and t[1:]: dn.append(t[1:].upper())
-    return up, dn
+def score(prompt, gene, topk=10):
+    """logP(+GENE) teacher-forced, plus what the model would rank first."""
+    enc = tok(prompt, return_tensors="pt").to(model.device)
+    pid = enc["input_ids"]
+    cont = tok("+" + gene, add_special_tokens=False)["input_ids"]
+    full = torch.cat([pid, torch.tensor([cont], device=pid.device)], dim=1)
+    with torch.no_grad():
+        logits = model(full).logits
+    n = pid.shape[1]
+    lp = 0.0
+    for i, t in enumerate(cont):
+        # logits at position p predict the token at p+1
+        lp += torch.log_softmax(logits[0, n + i - 1].float(), -1)[t].item()
+    # free diagnostic from the same pass: the model's preferred first gene-token
+    alt = torch.log_softmax(logits[0, n].float(), -1).topk(topk)
+    alts = [[tok.decode([i]), round(v, 3)]
+            for v, i in zip(alt.values.tolist(), alt.indices.tolist())]
+    return lp, len(cont), alts
 
 OUTDIR = next((d for d in ("/kaggle/working", "/content") if os.path.isdir(d)), ".")
-OUT = os.path.join(OUTDIR, "phanetra_gpnmb.jsonl")
+OUT = os.path.join(OUTDIR, "phanetra_gpnmb_direct.jsonl")
 print("checkpoint:", OUT, flush=True)
+
 done = set()
 if os.path.exists(OUT):
     for ln in open(OUT):
@@ -166,53 +185,38 @@ t0 = time.time(); fh = open(OUT, "a")
 for i, (c, x) in enumerate(todo):
     pert = ("Perturbation: " + c["n"] + " at " + c["c"] +
             ". Mechanism: " + c["m"] + ". Cell line: " + x["id"].split("__")[1] + ".")
-    ids = tok(build(pert, x["src"], x["mg"]), return_tensors="pt").to(model.device)
-    with torch.no_grad():
-        o = model.generate(**ids, max_new_tokens=256, do_sample=True,
-                           temperature=0.7, top_k=64, top_p=0.95,
-                           pad_token_id=tok.eos_token_id)
-    txt = tok.decode(o[0][ids["input_ids"].shape[1]:], skip_special_tokens=True)
-    up, dn = parse(txt)
-    rk = {}
-    for j, g in enumerate(up):
-        if g in W: rk[g] = j + 1
-    for j, g in enumerate(dn):
-        if g in W: rk[g] = -(j + 1)
+    lp, ntok, alts = score(build(pert, x["src"], x["mg"]), TARGET)
     rec = {"cmpd": c["n"], "ctx": x["id"], "arm": x["arm"],
-           "n_up": len(up), "n_dn": len(dn), "rk": rk,
-           "up20": up[:20], "dn20": dn[:20]}
+           "gene": TARGET, "logp": round(lp, 5), "ntok": ntok, "top": alts}
     fh.write(json.dumps(rec) + "\\n"); fh.flush()
-    # Printed as well as written: notebook output survives the runtime dying,
-    # the working directory does not. This is the durable copy.
     print("REC " + json.dumps(rec, separators=(",", ":")), flush=True)
-    if (i + 1) % 10 == 0 or i == 0:
+    if (i + 1) % 20 == 0 or i == 0:
         el = time.time() - t0
-        print("%d/%d  %.1f s/gen  eta %.1f h" % (
+        print("%d/%d  %.1f s/pair  eta %.1f min" % (
             i + 1, len(todo), el / (i + 1),
-            (len(todo) - i - 1) * el / (i + 1) / 3600), flush=True)
-    del o, ids; gc.collect(); torch.cuda.empty_cache()
+            (len(todo) - i - 1) * el / (i + 1) / 60), flush=True)
+    gc.collect(); torch.cuda.empty_cache()
 fh.close()
 print("SCREEN COMPLETE", flush=True)
 
 recs = [json.loads(l) for l in open(OUT)]
 agg = {}
 for r in recs:
-    agg.setdefault(r["cmpd"], {"pos": [], "neu": []})[r["arm"]].append(r["rk"].get("GPNMB", 0))
+    agg.setdefault(r["cmpd"], {"pos": [], "neu": []})[r["arm"]].append(r["logp"])
 
-def sc(v):
-    # signed rank -> bounded score; 0 means GPNMB was not called at all
-    return 0.0 if v == 0 else (1.0 - (abs(v) - 1) / 128.0) * (1 if v > 0 else -1)
-
-print("\\n=== GPNMB CONDITIONAL LIFT ===", flush=True)
+print("\\n=== GPNMB CONDITIONAL LIFT (log-prob, deterministic) ===", flush=True)
 print("compound,pos,neu,lift,truth", flush=True)
 out = []
 for k, v in agg.items():
-    p = sum(sc(z) for z in v["pos"]) / max(len(v["pos"]), 1)
-    n = sum(sc(z) for z in v["neu"]) / max(len(v["neu"]), 1)
+    if not v["pos"] or not v["neu"]:
+        continue
+    p = sum(v["pos"]) / len(v["pos"])
+    n = sum(v["neu"]) / len(v["neu"])
     out.append((p - n, k, p, n))
 out.sort(reverse=True)
 for lift, k, p, n in out:
-    print("%s,%.4f,%.4f,%.4f,%s" % (k, p, n, lift, "Y" if k in D["truth"] else ""), flush=True)'''
+    print("%s,%.4f,%.4f,%.4f,%s" % (k, p, n, lift, "Y" if k in D["truth"] else ""), flush=True)
+'''
 
 C3 = C3.replace("__BLOB__", blob)
 
