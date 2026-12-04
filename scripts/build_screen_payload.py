@@ -76,10 +76,14 @@ for i, (c, x) in enumerate(todo):
         if g in W: rk[g] = j + 1
     for j, g in enumerate(dn):
         if g in W: rk[g] = -(j + 1)
-    fh.write(json.dumps({"cmpd": c["n"], "ctx": x["id"], "arm": x["arm"],
-                         "n_up": len(up), "n_dn": len(dn),
-                         "rk": rk, "up20": up[:20], "dn20": dn[:20]}) + "\n")
+    rec = {"cmpd": c["n"], "ctx": x["id"], "arm": x["arm"],
+           "n_up": len(up), "n_dn": len(dn),
+           "rk": rk, "up20": up[:20], "dn20": dn[:20]}
+    fh.write(json.dumps(rec) + "\n")
     fh.flush()
+    # ALSO print to stdout: the notebook output survives runtime loss,
+    # /content does not. This is the durable copy.
+    print("REC " + json.dumps(rec, separators=(",", ":")), flush=True)
     if (i + 1) % 10 == 0 or i == 0:
         el = time.time() - t0
         print("%d/%d  %.1f s/gen  eta %.1f h" % (i + 1, len(todo), el / (i + 1),
