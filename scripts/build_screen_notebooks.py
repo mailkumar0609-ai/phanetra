@@ -37,8 +37,16 @@ import torch
 
 print("\\npython", sys.version.split()[0], "| torch", torch.__version__,
       "| cuda", torch.version.cuda)
-print("GPUs:", torch.cuda.device_count(),
-      "|", (torch.cuda.get_device_name(0) if torch.cuda.is_available() else "NONE"))
+if not torch.cuda.is_available():
+    raise SystemExit(
+        "\\nNO GPU ATTACHED - nothing below this will work.\\n"
+        "torch reports CUDA unavailable (" + torch.__version__ + ").\\n\\n"
+        "Colab:  Runtime -> Change runtime type -> T4 GPU -> Save, then Run all.\\n"
+        "Kaggle: Settings -> Accelerator -> GPU T4 x2, and Internet: On.\\n\\n"
+        "If Colab refuses with 'Cannot connect to GPU backend', the free quota\\n"
+        "is spent. Do NOT pick 'Connect without GPU' - this model cannot run on\\n"
+        "CPU in any useful time. Use Kaggle instead (~30 GPU-hours a week).")
+print("GPUs:", torch.cuda.device_count(), "|", torch.cuda.get_device_name(0))
 
 HAVE_BNB = False
 try:
@@ -62,6 +70,12 @@ C2 = '''# Phanetra - load CellGemma (4-bit) and health-check it.
 # bf16 compute is MANDATORY: fp16 overflows Gemma activations -> inf -> NaN
 # -> CUDA device-side assert in torch.multinomial.
 import torch, time
+
+# Cheap check before the heavy import: no GPU means nothing below can work.
+if not torch.cuda.is_available():
+    raise SystemExit("NO GPU ATTACHED - see the message from the first cell. "
+                     "Attach a GPU and run the notebook again.")
+
 from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
 
 MODEL_ID = "google/cellgemma-e4b"
@@ -136,6 +150,12 @@ C3 = '''# Phanetra - control panel.
 #   TARGETS   the rest of the CAR-T antigen panel, to see which are represented
 #             well enough to be worth screening at all.
 import os, json, time, gc, zlib, base64, torch
+
+if "model" not in dir() or "tok" not in dir():
+    raise SystemExit(
+        "The model is not loaded, so this cell has nothing to run against.\\n"
+        "The cell above it failed - scroll up and read that error first.\\n"
+        "Most often: no GPU attached.")
 
 D = json.loads(zlib.decompress(base64.b64decode("__BLOB__")).decode())
 
