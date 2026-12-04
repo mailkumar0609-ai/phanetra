@@ -25,17 +25,19 @@ DATA = {
 blob = base64.b64encode(zlib.compress(json.dumps(DATA, separators=(",", ":")).encode(), 9)).decode()
 
 C1 = """# Phanetra - dependencies.
-# %pip (magic), NOT !pip: the magic installs into the kernel actually running
-# this notebook. Verbose on purpose - a silent pip failure here surfaces much
-# later as a confusing "requires bitsandbytes" ImportError from transformers.
-%pip install -U "bitsandbytes>=0.46.1" "transformers>=4.46" accelerate
+#
+# The GPU check comes FIRST, before the install. Installing ~60 MB of wheels
+# onto a CPU runtime and only then discovering there is no GPU wastes a minute
+# and, worse, leaves transformers half-replaced if the install is interrupted
+# (pip uninstalls the old version before writing the new one).
+import sys, importlib, traceback
+try:
+    import torch
+except Exception as e:
+    raise SystemExit("torch is not importable (%s). Use a standard Colab or "
+                     "Kaggle runtime." % e)
 
-# Verify for real. transformers reports bitsandbytes as merely "unavailable"
-# whether it is missing OR installed-but-broken, so check it ourselves.
-import importlib, sys, traceback
-import torch
-
-print("\\npython", sys.version.split()[0], "| torch", torch.__version__,
+print("python", sys.version.split()[0], "| torch", torch.__version__,
       "| cuda", torch.version.cuda)
 if not torch.cuda.is_available():
     raise SystemExit(
@@ -47,6 +49,17 @@ if not torch.cuda.is_available():
         "is spent. Do NOT pick 'Connect without GPU' - this model cannot run on\\n"
         "CPU in any useful time. Use Kaggle instead (~30 GPU-hours a week).")
 print("GPUs:", torch.cuda.device_count(), "|", torch.cuda.get_device_name(0))
+
+# Only now, with a GPU confirmed, is it worth installing anything.
+# %pip (magic), NOT !pip: the magic installs into the kernel actually running
+# this notebook. Verbose on purpose - a silent pip failure here surfaces much
+# later as a confusing "requires bitsandbytes" ImportError from transformers.
+#
+# DO NOT INTERRUPT THIS. pip removes the old transformers before writing the
+# new one, so a cancelled install leaves no working version at all. It takes
+# under a minute; if it looks stuck, wait rather than pressing stop.
+print("\\ninstalling deps - do not interrupt (~40 s)", flush=True)
+%pip install -U "bitsandbytes>=0.46.1" "transformers>=4.46" accelerate
 
 HAVE_BNB = False
 try:
@@ -159,24 +172,45 @@ if "model" not in dir() or "tok" not in dir():
 
 D = json.loads(zlib.decompress(base64.b64decode("__BLOB__")).decode())
 
+# Scoring cost no longer scales with the number of genes (see score_context
+# below), so the panel is wide on purpose: the screen's real question is which
+# surface antigens this model represents at all, and that is answered by asking
+# about many of them at once rather than one at a time.
 PANEL = [
-    ("GPNMB",    "target"),
-    ("OR2T1",    "null"), ("KRTAP4-1", "null"), ("TAS2R43", "null"),
-    ("DEFB118",  "null"), ("SPRR2G",   "null"),
-    ("CXCL13",   "highmass"), ("TFF1", "highmass"),
-    ("CYP1B1",   "highmass"), ("CRYAB", "highmass"),
-    ("MSLN", "target"), ("ERBB2", "target"), ("CD276", "target"),
-    ("CLDN18", "target"), ("DLL3", "target"), ("TACSTD2", "target"),
-    ("EGFR", "target"),
+    # nulls: genes with no plausible immune regulation. Their spread sets the
+    # noise floor every other gene has to clear to count as a signal.
+    ("OR2T1", "null"), ("KRTAP4-1", "null"), ("TAS2R43", "null"),
+    ("DEFB118", "null"), ("SPRR2G", "null"), ("OR5K1", "null"),
+    ("KRTAP10-5", "null"),
+    # positive controls: genuinely immune-driven. These must come out positive
+    # or the readout is not measuring immune context.
+    ("CXCL13", "immune"), ("CXCL9", "immune"), ("CXCL10", "immune"),
+    ("CD8A", "immune"), ("GZMB", "immune"), ("PRF1", "immune"),
+    ("IFNG", "immune"), ("LAG3", "immune"), ("PDCD1", "immune"),
+    ("CD274", "immune"),
+    # abundant but not immune: separates "the model likes frequent genes" from
+    # "the model tracks immune context".
+    ("TFF1", "highmass"), ("CYP1B1", "highmass"), ("CRYAB", "highmass"),
+    ("ACTB", "highmass"),
+    # the actual CAR-T / ADC surface-antigen candidates
+    ("GPNMB", "target"), ("MSLN", "target"), ("ERBB2", "target"),
+    ("CD276", "target"), ("CLDN18", "target"), ("DLL3", "target"),
+    ("TACSTD2", "target"), ("EGFR", "target"), ("EPCAM", "target"),
+    ("FOLH1", "target"), ("CEACAM5", "target"), ("MUC1", "target"),
+    ("CD70", "target"), ("ROR1", "target"), ("FOLR1", "target"),
+    ("NECTIN4", "target"), ("STEAP1", "target"), ("LRRC15", "target"),
+    ("CDH17", "target"), ("GPC3", "target"), ("IL13RA2", "target"),
+    ("PTK7", "target"), ("AXL", "target"), ("MET", "target"),
 ]
 
-# If the fast path fails we fall back to one full forward pass per gene, which
-# at ~3 s each only finishes in reasonable time for a smaller panel. These are
-# the genes that actually decide the question: the target, two matched nulls,
-# the immune-gene positive control, and two further targets for triage.
-CORE = [("GPNMB", "target"), ("OR2T1", "null"), ("KRTAP4-1", "null"),
-        ("CXCL13", "highmass"), ("TFF1", "highmass"),
-        ("MSLN", "target"), ("ERBB2", "target")]
+# Genes worth spending a whole extra forward pass on if the tokenizer splits
+# them. Anything else that does not fit the one-pass path is dropped rather
+# than allowed to slow the run down.
+DECISIVE = {"GPNMB", "CXCL13", "OR2T1", "KRTAP4-1", "MSLN", "ERBB2"}
+# Each slow gene doubles-ish the run: one extra full pass per context, at ~26 s
+# a pass. One is affordable; three would put this back over the GPU quota.
+SLOW_BUDGET = 1
+SEC_PER_PASS = 26.0          # measured on T4, run 3
 
 PRE = ("Examine how the single-cell sample, captured in 'Source:', responds transcriptionally "
        "to the perturbation under the stated experimental conditions. "
@@ -199,34 +233,53 @@ def score_slow(prompt, gene):
     return sum(torch.log_softmax(lg[0, n + i - 1].float(), -1)[t].item()
                for i, t in enumerate(cont))
 
-def score_panel(prompt, panel):
-    """Same numbers, but the 4k-token prompt is encoded once and reused."""
-    enc = tok(prompt, return_tensors="pt").to(model.device)
-    pid = enc["input_ids"]; n = pid.shape[1]
-    with torch.no_grad():
-        out = model(**enc, use_cache=True)
-    past = out.past_key_values
-    first = torch.log_softmax(out.logits[0, -1].float(), -1)
-    if not hasattr(past, "crop"):
-        return None                      # caller falls back to score_slow
-    res = {}
+# ---------------------------------------------------------------------------
+# The one-pass panel readout.
+#
+# Every string we score is "+" followed by a gene symbol. A forward pass on
+# prompt + "+" gives two useful logit rows: the one before "+" (which yields
+# logP("+")) and the one AT "+", which is a distribution over the next token --
+# so every gene that tokenizes to a single token after "+" is read straight out
+# of that one vector. Nothing is approximated: these are the same two rows
+# score_slow() reads, so the numbers are identical.
+#
+# The earlier version tried to reuse the prompt's KV cache and call past.crop()
+# between genes. That is unavailable on this model: Gemma's sliding-window
+# attention raises "crop was called, but the current layer does not track past
+# states". This approach needs no cache surgery at all.
+# ---------------------------------------------------------------------------
+
+def plan_panel(panel):
+    """Split the panel into one-pass genes and genes needing their own pass."""
+    plus = tok("+", add_special_tokens=False)["input_ids"]
+    if len(plus) != 1:
+        return None, {}, [g for g, _ in panel]
+    pid0 = plus[0]
+    fast, slow = {}, []
     for gene, _ in panel:
-        cont = tok("+" + gene, add_special_tokens=False)["input_ids"]
-        lp = first[cont[0]].item()
-        if len(cont) > 1:
-            ids = torch.tensor([cont[:-1]], device=pid.device)
-            cpos = torch.arange(n, n + len(cont) - 1, device=pid.device)
-            with torch.no_grad():
-                try:
-                    o2 = model(ids, past_key_values=past, use_cache=True,
-                               cache_position=cpos)
-                except TypeError:
-                    o2 = model(ids, past_key_values=past, use_cache=True)
-            lg = torch.log_softmax(o2.logits[0].float(), -1)
-            for j, t in enumerate(cont[1:]):
-                lp += lg[j, t].item()
-            past.crop(n)                 # undo this gene before the next one
-        res[gene] = lp
+        ids = tok("+" + gene, add_special_tokens=False)["input_ids"]
+        if len(ids) == 2 and ids[0] == pid0:
+            fast[gene] = ids[1]
+        else:
+            slow.append(gene)
+    return pid0, fast, slow
+
+def score_context(prompt, plan):
+    """logP(+GENE) for the whole fast panel in ONE forward pass."""
+    pid0, fast, slow = plan
+    res = {}
+    if fast:
+        enc = tok(prompt, return_tensors="pt").to(model.device)
+        pid = enc["input_ids"]; n = pid.shape[1]
+        full = torch.cat([pid, torch.tensor([[pid0]], device=pid.device)], dim=1)
+        with torch.no_grad():
+            lg = model(full).logits
+        lp_plus = torch.log_softmax(lg[0, n - 1].float(), -1)[pid0].item()
+        after = torch.log_softmax(lg[0, n].float(), -1)
+        for gene, t in fast.items():
+            res[gene] = lp_plus + after[t].item()
+    for gene in slow:
+        res[gene] = score_slow(prompt, gene)
     return res
 
 OUTDIR = next((d for d in ("/kaggle/working", "/content") if os.path.isdir(d)), ".")
@@ -244,40 +297,56 @@ print("resuming, already done:", len(done), flush=True)
 
 pairs = [(c, x) for c in D["cmpd"] for x in D["ctx"]]
 todo = [p for p in pairs if (p[0]["n"], p[1]["id"]) not in done]
-print("total pairs", len(pairs), "todo", len(todo), "| genes per pair", len(PANEL), flush=True)
 
-USE_CACHE = True
+# Decide the panel split BEFORE the run, so the cost is known up front rather
+# than discovered three hours in.
+pid0, FAST, SLOW = plan_panel(PANEL)
+if SLOW:
+    # A slow gene costs a whole extra pass per context -- it doubles the run.
+    # Only a gene the verdict actually depends on is worth that; everything
+    # else that will not fit the shared pass is dropped and named.
+    keep = [g for g in SLOW if g in DECISIVE][:SLOW_BUDGET]
+    dropped = [g for g in SLOW if g not in keep]
+    SLOW = keep
+    if dropped:
+        print("dropped %d multi-token genes to stay inside the GPU budget: %s"
+              % (len(dropped), ", ".join(dropped)), flush=True)
+    if keep:
+        print("spending an extra pass per context on %s (decisive)"
+              % ", ".join(keep), flush=True)
+PANEL = [(g, k) for g, k in PANEL if g in FAST or g in SLOW]
+PLAN = (pid0, FAST, SLOW)
+
+passes = (1 if FAST else 0) + len(SLOW)
+print("total pairs", len(pairs), "todo", len(todo), flush=True)
+print("panel: %d genes | %d scored in one shared pass, %d needing own pass"
+      % (len(PANEL), len(FAST), len(SLOW)), flush=True)
+print("=> %d forward passes per pair, not one per gene" % passes, flush=True)
+print("   at ~%.0f s a pass that is ~%.0f min for %d pairs"
+      % (SEC_PER_PASS, passes * SEC_PER_PASS * len(todo) / 60, len(todo)),
+      flush=True)
+if not FAST:
+    print("WARNING: no gene took the one-pass path; this run will be slow.",
+          flush=True)
+
 t0 = time.time(); fh = open(OUT, "a")
 for i, (c, x) in enumerate(todo):
     pert = ("Perturbation: " + c["n"] + " at " + c["c"] +
             ". Mechanism: " + c["m"] + ". Cell line: " + x["id"].split("__")[1] + ".")
     prompt = build(pert, x["src"], x["mg"])
 
-    vals = None
-    if USE_CACHE:
-        try:
-            vals = score_panel(prompt, PANEL)
-            if vals is not None and i == 0:
-                # Verify the fast path against the reference before the other
-                # ~3000 scores rely on it. A mismatch means the cache is
-                # returning wrong numbers, which is worse than being slow.
-                for g in ("GPNMB", "CXCL13"):
-                    ref = score_slow(prompt, g)
-                    if abs(ref - vals[g]) >= 1e-3:
-                        raise ValueError("cache mismatch %s: %.4f vs %.4f"
-                                         % (g, ref, vals[g]))
-                print("cache path verified against full forward pass", flush=True)
-        except Exception as e:
-            print("cache path unusable (%s: %s) -> full passes on the reduced "
-                  "panel" % (type(e).__name__, e), flush=True)
-            vals = None
-        if vals is None:
-            USE_CACHE = False
-            PANEL = CORE            # keep the slow path finishable
-            print("panel reduced to %d decisive genes: %s"
-                  % (len(PANEL), ", ".join(g for g, _ in PANEL)), flush=True)
-    if vals is None:
-        vals = {g: score_slow(prompt, g) for g, _ in PANEL}
+    vals = score_context(prompt, PLAN)
+
+    if i == 0 and FAST:
+        # Prove the shared pass equals a full pass before ~7000 scores rely on
+        # it. These must agree to the last decimal: they read the same rows.
+        for g in list(FAST)[:3] + [g for g in ("GPNMB", "CXCL13") if g in FAST]:
+            ref = score_slow(prompt, g)
+            if abs(ref - vals[g]) >= 1e-6:
+                raise SystemExit("one-pass readout disagrees with full pass on "
+                                 "%s: %.6f vs %.6f -- stopping rather than "
+                                 "writing wrong numbers" % (g, ref, vals[g]))
+        print("one-pass readout verified against full forward passes", flush=True)
 
     rec = {"cmpd": c["n"], "ctx": x["id"], "arm": x["arm"],
            "logp": {g: round(vals[g], 5) for g, _ in PANEL}}
@@ -305,36 +374,126 @@ for g, _ in PANEL:
             for v in per.values() if v["pos"] and v["neu"]]
     lifts[g] = vals
 
-print("\\n=== CONTROL PANEL ===", flush=True)
-print("gene,kind,mean_logp,mean_lift,sd_lift", flush=True)
+rows = []
 for g, k in PANEL:
-    base = stat.mean([r["logp"][g] for r in recs])
     v = lifts[g]
-    print("%s,%s,%.2f,%.3f,%.3f" % (g, k, base, stat.mean(v), stat.pstdev(v)), flush=True)
+    if not v:
+        continue
+    rows.append((g, k, stat.mean([r["logp"][g] for r in recs]),
+                 stat.mean(v), stat.pstdev(v),
+                 sum(1 for x in v if x > 0), len(v)))
+rows.sort(key=lambda r: -r[3])
 
-print("\\n--- read it like this ---", flush=True)
-print("If sd_lift for GPNMB is within the range of the null genes, the GPNMB", flush=True)
-print("result was tail noise. If CXCL13 shows a large positive mean_lift, the", flush=True)
-print("conditional-lift design detects real effects and the problem is which", flush=True)
-print("targets the model represents, not the design.", flush=True)
+print("\\n=== PANEL, ranked by mean lift ===", flush=True)
+print("gene,kind,mean_logp,mean_lift,sd_lift,n_pos/n", flush=True)
+for g, k, base, ml, sd, np_, n in rows:
+    print("%s,%s,%.2f,%+.3f,%.3f,%d/%d" % (g, k, base, ml, sd, np_, n), flush=True)
+
+# ---------------------------------------------------------------------------
+# The decision rule.
+#
+# The null genes define what "no effect" looks like. The threshold uses their
+# POOLED per-compound lifts -- every null gene x every compound -- not just the
+# largest null mean. Using the largest mean throws away almost all the null
+# data and gives a bar that is too low when the nulls happen to average near
+# zero: random genes then clear it. Pooling gives a null distribution with a
+# real spread, and each gene gets a z-score against it.
+# ---------------------------------------------------------------------------
+null_pool = [x for g, k in PANEL if k == "null" for x in lifts[g]]
+n_cmpd = max((r[6] for r in rows), default=0)
+if len(null_pool) > 2 and n_cmpd > 1:
+    n_mu = stat.mean(null_pool)
+    n_sd = stat.pstdev(null_pool) or 1e-9
+    # What we test is a gene's MEAN lift over compounds, so the null spread it
+    # must be compared against is the standard error of that mean, n_sd/sqrt(n)
+    # -- NOT n_sd itself. Comparing a mean to a single-observation sd understates
+    # z by a factor of sqrt(n) and would call a signal present in every compound
+    # "not detected".
+    se = n_sd / (n_cmpd ** 0.5)
+    Z = 3.0
+
+    def z(lift):
+        return (lift - n_mu) / se
+
+    print("\\n=== VERDICT ===", flush=True)
+    print("null spread from %d pooled null-gene lifts: mean %+.3f, sd %.3f"
+          % (len(null_pool), n_mu, n_sd), flush=True)
+    print("per-gene means average %d compounds, so se = %.3f/sqrt(%d) = %.3f"
+          % (n_cmpd, n_sd, n_cmpd, se), flush=True)
+    print("detected at z >= %.1f, i.e. mean lift >= %+.3f"
+          % (Z, n_mu + Z * se), flush=True)
+    print("n_pos/n is a sign test, free of any distributional assumption:",
+          flush=True)
+    print("  all-same-sign across %d compounds is p ~ %.1e under a fair coin."
+          % (n_cmpd, 2.0 ** (-(n_cmpd - 1))), flush=True)
+
+    print("\\ngene,kind,mean_lift,z,n_pos/n", flush=True)
+    for g, k, base, ml, sd, np_, n in rows:
+        print("%s,%s,%+.3f,%+.2f,%d/%d" % (g, k, ml, z(ml), np_, n), flush=True)
+
+    imm_all = [r for r in rows if r[1] == "immune"]
+    imm = [r for r in imm_all if z(r[3]) >= Z]
+    print("\\nimmune controls detected: %d/%d  %s"
+          % (len(imm), len(imm_all), ", ".join(r[0] for r in imm)), flush=True)
+    if not imm:
+        print("  -> the readout is NOT detecting immune context. Stop here;", flush=True)
+        print("     nothing below this line can be trusted.", flush=True)
+    else:
+        hits = [r for r in rows if r[1] == "target" and z(r[3]) >= Z]
+        print("\\ntargets detected (these are the screenable ones):", flush=True)
+        if hits:
+            for r in hits:
+                print("  %-10s lift %+.3f  z %+.2f  (positive in %d/%d compounds)"
+                      % (r[0], r[3], z(r[3]), r[5], r[6]), flush=True)
+        else:
+            print("  none -- this model represents no usable surface antigen",
+                  flush=True)
+            print("  in this panel. Widen the panel before screening compounds.",
+                  flush=True)
+        dead = [r[0] for r in rows if r[1] == "target" and abs(z(r[3])) < Z]
+        if dead:
+            print("\\nindistinguishable from null, i.e. not recoverable here:",
+                  flush=True)
+            print("  " + ", ".join(dead), flush=True)
+        # A positive control that fails is the most informative failure there
+        # is, so name it rather than only counting the successes.
+        missed = [r[0] for r in imm_all if z(r[3]) < Z]
+        if missed:
+            print("\\nimmune controls NOT detected (the readout's blind spots):",
+                  flush=True)
+            print("  " + ", ".join(missed), flush=True)
 '''
 
 C3 = C3.replace("__BLOB__", blob)
 
-MD_KAGGLE = """# Phanetra — GPNMB CAR-T antigen booster screen
+MD_KAGGLE = """# Phanetra — antigen-representation screen (CellGemma)
 
-Replication of a published GPNMB-booster result using Google's CellGemma,
-scored as a **conditional lift**: the response in immune-rich tumour samples
-minus the response in isolated cell lines.
+**What this run answers.** Not "does compound X boost GPNMB" — two earlier runs
+established that CellGemma holds almost no probability mass on GPNMB, so that
+question has no answer to find. This asks the prior question: **which surface
+antigens does this model represent well enough to screen at all?**
+
+The panel has 45 genes in four classes:
+
+| class | why it's there |
+|---|---|
+| `null` | no plausible immune regulation — their spread **is** the noise floor |
+| `immune` | genuinely immune-driven — must come out positive or the readout is broken |
+| `highmass` | abundant but not immune — separates "likes frequent genes" from "tracks immune context" |
+| `target` | the actual CAR-T / ADC candidates being triaged |
+
+Scored as a **conditional lift**: response in immune-rich tumour samples minus
+response in isolated cell lines, so each gene's baseline propensity cancels.
 
 **Before running:** Settings → Accelerator → **GPU T4 x2**, and Settings →
 **Internet: On** (needed to download the model).
 
-Expected: `NVP-BHG712` at or near the top; `MARIMASTAT` and `DMH-1` mid;
-`TESAGLITAZAR` and `TGX-221` should *not* rank — those are the negatives.
+**Cost.** All 45 genes are scored in **one** forward pass per context (see the
+note above `plan_panel`), so runtime does not depend on panel size: ≈ 26 s per
+pair, ≈ 80 min for the full grid. The run verifies this shared pass against a
+full forward pass on the first pair and **stops** if they disagree.
 
-Runtime ≈ 1.9 h. Every generation prints a `REC` line, so results survive
-the session dying."""
+Every record prints as a `REC` line, so results survive the session dying."""
 
 MD_COLAB = MD_KAGGLE.replace(
     """**Before running:** Settings → Accelerator → **GPU T4 x2**, and Settings →

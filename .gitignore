@@ -41,3 +41,9 @@ venv/
 .env
 *.key
 *token*
+
+# Screen checkpoints. Cell 3 writes these to /content or /kaggle/working on a
+# runtime, and to "." when run anywhere else - including the repo root, which
+# is how a dry run's stub numbers once ended up looking like results.
+phanetra_controls.jsonl
+phanetra_gpnmb*.jsonl

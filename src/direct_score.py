@@ -43,6 +43,67 @@ def gene_logprob(model, tok, prompt: str, gene: str, torch) -> float:
     return total
 
 
+def plan_panel(tok, genes):
+    """Split a panel into genes that can be scored for free and genes that cannot.
+
+    Every gene string we score is "+" followed by the gene symbol. If the
+    tokenizer splits "+GENE" into exactly ["+", <one token>], then a single
+    forward pass on prompt + "+" scores that gene: the logits at the "+"
+    position are a distribution over the next token, so every such gene's
+    log-probability is read straight out of that one vector.
+
+    This is exact, not an approximation -- it returns the same number
+    gene_logprob() would, by reading the same two logit rows.
+
+    Genes that need two or more tokens after "+" cannot share the pass and are
+    returned separately so the caller can score them the slow way.
+
+    Returns (plus_id, fast, slow) where fast maps gene -> token id.
+    """
+    plus = tok("+", add_special_tokens=False)["input_ids"]
+    if len(plus) != 1:
+        # No single "+" token: nothing can take the fast path.
+        return None, {}, list(genes)
+    plus_id = plus[0]
+
+    fast, slow = {}, []
+    for g in genes:
+        ids = tok("+" + g, add_special_tokens=False)["input_ids"]
+        if len(ids) == 2 and ids[0] == plus_id:
+            fast[g] = ids[1]
+        else:
+            slow.append(g)
+    return plus_id, fast, slow
+
+
+def score_context(model, tok, prompt: str, plan, torch) -> dict:
+    """logP(+GENE) for a whole panel in ONE forward pass (plus one per slow gene).
+
+    Cost is independent of how many fast genes are in the panel.
+    """
+    plus_id, fast, slow = plan
+    out = {}
+
+    if fast:
+        enc = tok(prompt, return_tensors="pt").to(model.device)
+        pid = enc["input_ids"]
+        full = torch.cat(
+            [pid, torch.tensor([[plus_id]], device=pid.device)], dim=1
+        )
+        with torch.no_grad():
+            logits = model(full).logits
+        n = pid.shape[1]
+        # logits at position p predict the token at p+1
+        lp_plus = torch.log_softmax(logits[0, n - 1].float(), dim=-1)[plus_id].item()
+        after_plus = torch.log_softmax(logits[0, n].float(), dim=-1)
+        for g, t in fast.items():
+            out[g] = lp_plus + after_plus[t].item()
+
+    for g in slow:
+        out[g] = gene_logprob(model, tok, prompt, g, torch)
+    return out
+
+
 def lift(pos_scores, neu_scores):
     """Conditional lift: how much more the immune-rich arm wants this gene."""
     if not pos_scores or not neu_scores:
