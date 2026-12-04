@@ -14,10 +14,10 @@ for t in TRUTH:
 picked = [by[t] for t in TRUTH]
 seen = set(TRUTH)
 for r in lib:
-    if len(picked) >= 60: break
+    if len(picked) >= 30: break
     if r['compound'] in seen: continue
     picked.append(r); seen.add(r['compound'])
-assert len(picked) == 60
+assert len(picked) == 30
 
 compounds = [{"n": r['compound'], "c": r['concentration'], "m": r['mechanism']} for r in picked]
 ctx_out = [{"id": r['context'], "arm": r['arm'], "src": r['source'], "mg": r['mean_global']} for r in ctxs]
