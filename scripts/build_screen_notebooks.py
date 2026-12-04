@@ -116,25 +116,39 @@ with torch.no_grad():
 assert torch.isfinite(lg).all(), "NON-FINITE LOGITS - wrong dtype"
 print("health check PASSED | logits [%.1f, %.1f]" % (lg.min(), lg.max()), flush=True)'''
 
-C3 = '''# Phanetra - GPNMB conditional-lift screen, DETERMINISTIC readout.
+C3 = '''# Phanetra - control panel.
 #
-# The first screen sampled 256 tokens and asked whether GPNMB appeared in the
-# list. That failed for reasons unrelated to biology: GPNMB was named in 2% of
-# short outputs but 34% of outputs truncated at the cap, so the score tracked
-# how many genes the model happened to emit. One sample at temperature 0.7 is
-# close to a coin flip.
+# Run 2 gave a null on GPNMB with a readout that works (it recovers a planted
+# signal, and it separates the two arms cleanly). GPNMB sat ~15 log-units below
+# the model's first-choice gene and never entered the top 10, so the suspicion
+# is that we were reading jitter in the far tail where the model holds almost no
+# mass on GPNMB.
 #
-# This scores GPNMB directly: teacher-force "+GPNMB" after the prompt and read
-# its log-probability. One forward pass per (compound, context). No sampling,
-# no truncation, no dependence on list length. Reported as a DIFFERENCE between
-# arms for the same compound, so GPNMB's (large, uninteresting) baseline
-# propensity cancels:
+# This run tests that, and two other things, from the same forward passes:
 #
-#     lift = mean_pos logP(+GPNMB) - mean_neu logP(+GPNMB)
+#   NULL      genes with no expected effect, matched to GPNMB's tail position.
+#             If their lift spread matches GPNMB's, the "signal" is tail noise
+#             and the ceiling is a property of the method.
+#   HIGHMASS  genes the model clearly represents. CXCL13 in particular is an
+#             immune gene and the pos arm is the immune-rich one, so it SHOULD
+#             show a large positive lift. If the design cannot detect that, the
+#             design is broken rather than the target.
+#   TARGETS   the rest of the CAR-T antigen panel, to see which are represented
+#             well enough to be worth screening at all.
 import os, json, time, gc, zlib, base64, torch
 
 D = json.loads(zlib.decompress(base64.b64decode("__BLOB__")).decode())
-TARGET = "GPNMB"
+
+PANEL = [
+    ("GPNMB",    "target"),
+    ("OR2T1",    "null"), ("KRTAP4-1", "null"), ("TAS2R43", "null"),
+    ("DEFB118",  "null"), ("SPRR2G",   "null"),
+    ("CXCL13",   "highmass"), ("TFF1", "highmass"),
+    ("CYP1B1",   "highmass"), ("CRYAB", "highmass"),
+    ("MSLN", "target"), ("ERBB2", "target"), ("CD276", "target"),
+    ("CLDN18", "target"), ("DLL3", "target"), ("TACSTD2", "target"),
+    ("EGFR", "target"),
+]
 
 PRE = ("Examine how the single-cell sample, captured in 'Source:', responds transcriptionally "
        "to the perturbation under the stated experimental conditions. "
@@ -145,27 +159,45 @@ def build(pert, src, mg):
     return (PRE + "\\n\\n" + pert + "\\n\\nSource: " + src +
             "\\n\\nMean Global prediction: " + mg + "\\nTarget: ")
 
-def score(prompt, gene, topk=10):
-    """logP(+GENE) teacher-forced, plus what the model would rank first."""
+def score_slow(prompt, gene):
+    """Reference implementation: one full forward pass over prompt + '+GENE'."""
     enc = tok(prompt, return_tensors="pt").to(model.device)
     pid = enc["input_ids"]
     cont = tok("+" + gene, add_special_tokens=False)["input_ids"]
     full = torch.cat([pid, torch.tensor([cont], device=pid.device)], dim=1)
     with torch.no_grad():
-        logits = model(full).logits
+        lg = model(full).logits
     n = pid.shape[1]
-    lp = 0.0
-    for i, t in enumerate(cont):
-        # logits at position p predict the token at p+1
-        lp += torch.log_softmax(logits[0, n + i - 1].float(), -1)[t].item()
-    # free diagnostic from the same pass: the model's preferred first gene-token
-    alt = torch.log_softmax(logits[0, n].float(), -1).topk(topk)
-    alts = [[tok.decode([i]), round(v, 3)]
-            for v, i in zip(alt.values.tolist(), alt.indices.tolist())]
-    return lp, len(cont), alts
+    return sum(torch.log_softmax(lg[0, n + i - 1].float(), -1)[t].item()
+               for i, t in enumerate(cont))
+
+def score_panel(prompt, panel):
+    """Same numbers, but the 4k-token prompt is encoded once and reused."""
+    enc = tok(prompt, return_tensors="pt").to(model.device)
+    pid = enc["input_ids"]; n = pid.shape[1]
+    with torch.no_grad():
+        out = model(**enc, use_cache=True)
+    past = out.past_key_values
+    first = torch.log_softmax(out.logits[0, -1].float(), -1)
+    if not hasattr(past, "crop"):
+        return None                      # caller falls back to score_slow
+    res = {}
+    for gene, _ in panel:
+        cont = tok("+" + gene, add_special_tokens=False)["input_ids"]
+        lp = first[cont[0]].item()
+        if len(cont) > 1:
+            ids = torch.tensor([cont[:-1]], device=pid.device)
+            with torch.no_grad():
+                o2 = model(ids, past_key_values=past, use_cache=True)
+            lg = torch.log_softmax(o2.logits[0].float(), -1)
+            for j, t in enumerate(cont[1:]):
+                lp += lg[j, t].item()
+            past.crop(n)                 # undo this gene before the next one
+        res[gene] = lp
+    return res
 
 OUTDIR = next((d for d in ("/kaggle/working", "/content") if os.path.isdir(d)), ".")
-OUT = os.path.join(OUTDIR, "phanetra_gpnmb_direct.jsonl")
+OUT = os.path.join(OUTDIR, "phanetra_controls.jsonl")
 print("checkpoint:", OUT, flush=True)
 
 done = set()
@@ -179,15 +211,30 @@ print("resuming, already done:", len(done), flush=True)
 
 pairs = [(c, x) for c in D["cmpd"] for x in D["ctx"]]
 todo = [p for p in pairs if (p[0]["n"], p[1]["id"]) not in done]
-print("total pairs", len(pairs), "todo", len(todo), flush=True)
+print("total pairs", len(pairs), "todo", len(todo), "| genes per pair", len(PANEL), flush=True)
 
+USE_CACHE = True
 t0 = time.time(); fh = open(OUT, "a")
 for i, (c, x) in enumerate(todo):
     pert = ("Perturbation: " + c["n"] + " at " + c["c"] +
             ". Mechanism: " + c["m"] + ". Cell line: " + x["id"].split("__")[1] + ".")
-    lp, ntok, alts = score(build(pert, x["src"], x["mg"]), TARGET)
+    prompt = build(pert, x["src"], x["mg"])
+
+    vals = score_panel(prompt, PANEL) if USE_CACHE else None
+    if vals is None:
+        USE_CACHE = False
+        print("cache path unavailable, using full passes (slower)", flush=True)
+        vals = {g: score_slow(prompt, g) for g, _ in PANEL}
+    elif i == 0:
+        # Verify the fast path against the reference on the first pair, for two
+        # genes, before trusting it for the remaining ~3000 scores.
+        for g in ("GPNMB", "CXCL13"):
+            ref = score_slow(prompt, g)
+            assert abs(ref - vals[g]) < 1e-3, (g, ref, vals[g])
+        print("cache path verified against full forward pass", flush=True)
+
     rec = {"cmpd": c["n"], "ctx": x["id"], "arm": x["arm"],
-           "gene": TARGET, "logp": round(lp, 5), "ntok": ntok, "top": alts}
+           "logp": {g: round(vals[g], 5) for g, _ in PANEL}}
     fh.write(json.dumps(rec) + "\\n"); fh.flush()
     print("REC " + json.dumps(rec, separators=(",", ":")), flush=True)
     if (i + 1) % 20 == 0 or i == 0:
@@ -197,25 +244,33 @@ for i, (c, x) in enumerate(todo):
             (len(todo) - i - 1) * el / (i + 1) / 60), flush=True)
     gc.collect(); torch.cuda.empty_cache()
 fh.close()
-print("SCREEN COMPLETE", flush=True)
+print("CONTROLS COMPLETE", flush=True)
 
+# ---- summary: lift spread per gene class ----
+import statistics as stat
 recs = [json.loads(l) for l in open(OUT)]
-agg = {}
-for r in recs:
-    agg.setdefault(r["cmpd"], {"pos": [], "neu": []})[r["arm"]].append(r["logp"])
+KIND = dict(PANEL)
+lifts = {}
+for g, _ in PANEL:
+    per = {}
+    for r in recs:
+        per.setdefault(r["cmpd"], {"pos": [], "neu": []})[r["arm"]].append(r["logp"][g])
+    vals = [sum(v["pos"]) / len(v["pos"]) - sum(v["neu"]) / len(v["neu"])
+            for v in per.values() if v["pos"] and v["neu"]]
+    lifts[g] = vals
 
-print("\\n=== GPNMB CONDITIONAL LIFT (log-prob, deterministic) ===", flush=True)
-print("compound,pos,neu,lift,truth", flush=True)
-out = []
-for k, v in agg.items():
-    if not v["pos"] or not v["neu"]:
-        continue
-    p = sum(v["pos"]) / len(v["pos"])
-    n = sum(v["neu"]) / len(v["neu"])
-    out.append((p - n, k, p, n))
-out.sort(reverse=True)
-for lift, k, p, n in out:
-    print("%s,%.4f,%.4f,%.4f,%s" % (k, p, n, lift, "Y" if k in D["truth"] else ""), flush=True)
+print("\\n=== CONTROL PANEL ===", flush=True)
+print("gene,kind,mean_logp,mean_lift,sd_lift", flush=True)
+for g, k in PANEL:
+    base = stat.mean([r["logp"][g] for r in recs])
+    v = lifts[g]
+    print("%s,%s,%.2f,%.3f,%.3f" % (g, k, base, stat.mean(v), stat.pstdev(v)), flush=True)
+
+print("\\n--- read it like this ---", flush=True)
+print("If sd_lift for GPNMB is within the range of the null genes, the GPNMB", flush=True)
+print("result was tail noise. If CXCL13 shows a large positive mean_lift, the", flush=True)
+print("conditional-lift design detects real effects and the problem is which", flush=True)
+print("targets the model represents, not the design.", flush=True)
 '''
 
 C3 = C3.replace("__BLOB__", blob)
