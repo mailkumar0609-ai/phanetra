@@ -24,7 +24,39 @@ DATA = {
 }
 blob = base64.b64encode(zlib.compress(json.dumps(DATA, separators=(",", ":")).encode(), 9)).decode()
 
-C1 = "!pip install -q -U transformers accelerate bitsandbytes"
+C1 = """# Phanetra - dependencies.
+# %pip (magic), NOT !pip: the magic installs into the kernel actually running
+# this notebook. Verbose on purpose - a silent pip failure here surfaces much
+# later as a confusing "requires bitsandbytes" ImportError from transformers.
+%pip install -U "bitsandbytes>=0.46.1" "transformers>=4.46" accelerate
+
+# Verify for real. transformers reports bitsandbytes as merely "unavailable"
+# whether it is missing OR installed-but-broken, so check it ourselves.
+import importlib, sys, traceback
+import torch
+
+print("\\npython", sys.version.split()[0], "| torch", torch.__version__,
+      "| cuda", torch.version.cuda)
+print("GPUs:", torch.cuda.device_count(),
+      "|", (torch.cuda.get_device_name(0) if torch.cuda.is_available() else "NONE"))
+
+HAVE_BNB = False
+try:
+    bnb_mod = importlib.import_module("bitsandbytes")
+    HAVE_BNB = True
+    print("bitsandbytes", bnb_mod.__version__, "OK")
+except Exception:
+    print("\\n--- bitsandbytes import failed, real traceback: ---")
+    traceback.print_exc()
+    print("---")
+    print("If this says a RESTART is needed, or you just upgraded transformers:")
+    print("  Runtime -> Restart session, then run this cell again (it will skip")
+    print("  the reinstall) and continue. Do NOT use Run all after restarting.")
+    print("If there is no wheel for this Python, use the next cell's bf16")
+    print("fallback - it needs 2 GPUs (Kaggle 'GPU T4 x2').")
+
+import transformers
+print("transformers", transformers.__version__)"""
 
 C2 = '''# Phanetra - load CellGemma (4-bit) and health-check it.
 # bf16 compute is MANDATORY: fp16 overflows Gemma activations -> inf -> NaN
@@ -36,24 +68,47 @@ MODEL_ID = "google/cellgemma-e4b"
 print("GPU:", torch.cuda.get_device_name(0),
       "| free GB: %.1f" % (torch.cuda.mem_get_info()[0] / 1e9), flush=True)
 
-bnb = BitsAndBytesConfig(
-    load_in_4bit=True,
-    bnb_4bit_quant_type="nf4",
-    bnb_4bit_use_double_quant=True,
-    bnb_4bit_compute_dtype=torch.bfloat16,
-)
+try:
+    import bitsandbytes          # noqa: F401
+    HAVE_BNB = True
+except Exception:
+    HAVE_BNB = False
+
 tok = AutoTokenizer.from_pretrained(MODEL_ID)
 tok.padding_side = "left"          # mandatory for batched decoder-only generation
 t0 = time.time()
-model = AutoModelForCausalLM.from_pretrained(
-    MODEL_ID,
-    quantization_config=bnb,
-    dtype=torch.bfloat16,
-    device_map={"": 0},            # NOT "auto": auto offloads to CPU and bitsandbytes fails
-)
+
+if HAVE_BNB:
+    # Preferred: 4-bit on one GPU. ~9.6 GB, fits a single 15 GB T4.
+    print("loading 4-bit (bitsandbytes)", flush=True)
+    bnb = BitsAndBytesConfig(
+        load_in_4bit=True,
+        bnb_4bit_quant_type="nf4",
+        bnb_4bit_use_double_quant=True,
+        bnb_4bit_compute_dtype=torch.bfloat16,
+    )
+    model = AutoModelForCausalLM.from_pretrained(
+        MODEL_ID,
+        quantization_config=bnb,
+        dtype=torch.bfloat16,
+        device_map={"": 0},        # NOT "auto": auto offloads to CPU and bitsandbytes fails
+    )
+else:
+    # Fallback: unquantized bf16 sharded across GPUs. ~15.5 GB of weights, so
+    # this needs two cards (Kaggle "GPU T4 x2"); it will OOM on one.
+    total = sum(torch.cuda.get_device_properties(i).total_memory
+                for i in range(torch.cuda.device_count())) / 1e9
+    print("bitsandbytes unavailable -> bf16 fallback | %d GPU(s), %.1f GB total"
+          % (torch.cuda.device_count(), total), flush=True)
+    assert total > 17, (
+        "Need ~17+ GB of VRAM without 4-bit quantization. Fix bitsandbytes, or "
+        "switch the accelerator to 'GPU T4 x2' (Kaggle).")
+    model = AutoModelForCausalLM.from_pretrained(
+        MODEL_ID, dtype=torch.bfloat16, device_map="auto",
+    )
 model.eval()
-print("loaded %ds | %.1f GB" % (time.time() - t0,
-      torch.cuda.memory_allocated() / 1e9), flush=True)
+used = sum(torch.cuda.memory_allocated(i) for i in range(torch.cuda.device_count()))
+print("loaded %ds | %.1f GB resident" % (time.time() - t0, used / 1e9), flush=True)
 
 with torch.no_grad():
     probe = tok("Source: GAPDH ACTB\\nTarget: ", return_tensors="pt").to(model.device)
