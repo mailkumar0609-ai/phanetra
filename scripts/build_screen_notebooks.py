@@ -150,6 +150,14 @@ PANEL = [
     ("EGFR", "target"),
 ]
 
+# If the fast path fails we fall back to one full forward pass per gene, which
+# at ~3 s each only finishes in reasonable time for a smaller panel. These are
+# the genes that actually decide the question: the target, two matched nulls,
+# the immune-gene positive control, and two further targets for triage.
+CORE = [("GPNMB", "target"), ("OR2T1", "null"), ("KRTAP4-1", "null"),
+        ("CXCL13", "highmass"), ("TFF1", "highmass"),
+        ("MSLN", "target"), ("ERBB2", "target")]
+
 PRE = ("Examine how the single-cell sample, captured in 'Source:', responds transcriptionally "
        "to the perturbation under the stated experimental conditions. "
        "You are given the dataset-wide average prediction in 'Mean Global prediction:' "
@@ -187,8 +195,13 @@ def score_panel(prompt, panel):
         lp = first[cont[0]].item()
         if len(cont) > 1:
             ids = torch.tensor([cont[:-1]], device=pid.device)
+            cpos = torch.arange(n, n + len(cont) - 1, device=pid.device)
             with torch.no_grad():
-                o2 = model(ids, past_key_values=past, use_cache=True)
+                try:
+                    o2 = model(ids, past_key_values=past, use_cache=True,
+                               cache_position=cpos)
+                except TypeError:
+                    o2 = model(ids, past_key_values=past, use_cache=True)
             lg = torch.log_softmax(o2.logits[0].float(), -1)
             for j, t in enumerate(cont[1:]):
                 lp += lg[j, t].item()
@@ -220,18 +233,31 @@ for i, (c, x) in enumerate(todo):
             ". Mechanism: " + c["m"] + ". Cell line: " + x["id"].split("__")[1] + ".")
     prompt = build(pert, x["src"], x["mg"])
 
-    vals = score_panel(prompt, PANEL) if USE_CACHE else None
+    vals = None
+    if USE_CACHE:
+        try:
+            vals = score_panel(prompt, PANEL)
+            if vals is not None and i == 0:
+                # Verify the fast path against the reference before the other
+                # ~3000 scores rely on it. A mismatch means the cache is
+                # returning wrong numbers, which is worse than being slow.
+                for g in ("GPNMB", "CXCL13"):
+                    ref = score_slow(prompt, g)
+                    if abs(ref - vals[g]) >= 1e-3:
+                        raise ValueError("cache mismatch %s: %.4f vs %.4f"
+                                         % (g, ref, vals[g]))
+                print("cache path verified against full forward pass", flush=True)
+        except Exception as e:
+            print("cache path unusable (%s: %s) -> full passes on the reduced "
+                  "panel" % (type(e).__name__, e), flush=True)
+            vals = None
+        if vals is None:
+            USE_CACHE = False
+            PANEL = CORE            # keep the slow path finishable
+            print("panel reduced to %d decisive genes: %s"
+                  % (len(PANEL), ", ".join(g for g, _ in PANEL)), flush=True)
     if vals is None:
-        USE_CACHE = False
-        print("cache path unavailable, using full passes (slower)", flush=True)
         vals = {g: score_slow(prompt, g) for g, _ in PANEL}
-    elif i == 0:
-        # Verify the fast path against the reference on the first pair, for two
-        # genes, before trusting it for the remaining ~3000 scores.
-        for g in ("GPNMB", "CXCL13"):
-            ref = score_slow(prompt, g)
-            assert abs(ref - vals[g]) < 1e-3, (g, ref, vals[g])
-        print("cache path verified against full forward pass", flush=True)
 
     rec = {"cmpd": c["n"], "ctx": x["id"], "arm": x["arm"],
            "logp": {g: round(vals[g], 5) for g, _ in PANEL}}
@@ -249,7 +275,7 @@ print("CONTROLS COMPLETE", flush=True)
 # ---- summary: lift spread per gene class ----
 import statistics as stat
 recs = [json.loads(l) for l in open(OUT)]
-KIND = dict(PANEL)
+PANEL = [(g, k) for g, k in PANEL if all(g in r["logp"] for r in recs)]
 lifts = {}
 for g, _ in PANEL:
     per = {}
