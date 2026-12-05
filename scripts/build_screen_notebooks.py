@@ -50,6 +50,47 @@ if not torch.cuda.is_available():
         "CPU in any useful time. Use Kaggle instead (~30 GPU-hours a week).")
 print("GPUs:", torch.cuda.device_count(), "|", torch.cuda.get_device_name(0))
 
+import os, shutil, socket
+
+ON_KAGGLE = os.path.isdir("/kaggle/working")
+
+# Where the 15.5 GB of weights land. This matters on Kaggle and not on Colab:
+#   - the default (~/.cache/huggingface) is on the small root disk, and the
+#     download can fill it and die with "No space left on device";
+#   - /kaggle/working is saved as the notebook's OUTPUT on a commit, so putting
+#     a 15 GB cache there makes the commit fail at the end of an otherwise
+#     successful run.
+# /kaggle/temp is large scratch and is not saved as output, so it is the right
+# place for a cache we never want to keep.
+if ON_KAGGLE:
+    os.environ["HF_HOME"] = "/kaggle/temp/hf"
+    os.makedirs("/kaggle/temp/hf", exist_ok=True)
+for p in (["/kaggle/temp", "/kaggle/working"] if ON_KAGGLE else ["/content", "/"]):
+    if os.path.isdir(p):
+        free = shutil.disk_usage(p).free / 1e9
+        tag = "   <-- model cache" if "temp" in p else ""
+        print("disk free %-16s %.1f GB%s" % (p, free, tag))
+        if "temp" in p and free < 25:
+            print("   WARNING: under 25 GB free for a 15.5 GB download.")
+
+# Fail fast and legibly if the notebook has no network. On Kaggle the Internet
+# switch is OFF by default and needs a phone-verified account, which is the
+# single most common reason this notebook dies on Kaggle but works on Colab.
+# Without this check the failure surfaces much later as an opaque pip or
+# huggingface connection error.
+try:
+    socket.create_connection(("huggingface.co", 443), timeout=10).close()
+    print("network OK")
+except Exception as e:
+    raise SystemExit(
+        "\\nNO INTERNET - this notebook cannot download the model.\\n"
+        "(%s: %s)\\n\\n"
+        "Kaggle: right-hand panel -> Settings -> Internet -> On.\\n"
+        "  If that switch is greyed out, the account needs phone\\n"
+        "  verification first; Kaggle links to it from that setting.\\n"
+        "  Internet is OFF by default on Kaggle, unlike Colab.\\n"
+        "Colab: check the runtime actually has network." % (type(e).__name__, e))
+
 # Only now, with a GPU confirmed, is it worth installing anything.
 # %pip (magic), NOT !pip: the magic installs into the kernel actually running
 # this notebook. Verbose on purpose - a silent pip failure here surfaces much
@@ -82,12 +123,21 @@ print("transformers", transformers.__version__)"""
 C2 = '''# Phanetra - load CellGemma (4-bit) and health-check it.
 # bf16 compute is MANDATORY: fp16 overflows Gemma activations -> inf -> NaN
 # -> CUDA device-side assert in torch.multinomial.
-import torch, time
+import os, torch, time
 
 # Cheap check before the heavy import: no GPU means nothing below can work.
 if not torch.cuda.is_available():
     raise SystemExit("NO GPU ATTACHED - see the message from the first cell. "
                      "Attach a GPU and run the notebook again.")
+
+# Repeated from cell 1 on purpose: this must be set before transformers is
+# imported, and a session restart clears it. On Kaggle the default cache is on
+# the small root disk and /kaggle/working is saved as output, so neither is a
+# place to put 15.5 GB of weights.
+if os.path.isdir("/kaggle/working"):
+    os.environ.setdefault("HF_HOME", "/kaggle/temp/hf")
+    os.makedirs(os.environ["HF_HOME"], exist_ok=True)
+print("HF cache:", os.environ.get("HF_HOME", "default (~/.cache/huggingface)"))
 
 from transformers import AutoTokenizer, AutoModelForCausalLM, BitsAndBytesConfig
 
