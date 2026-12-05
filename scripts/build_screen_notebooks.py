@@ -19,7 +19,8 @@ assert len(picked) == 30
 
 DATA = {
     "ctx": [{"id": r['context'], "arm": r['arm'], "src": r['source'], "mg": r['mean_global']} for r in ctxs],
-    "cmpd": [{"n": r['compound'], "c": r['concentration'], "m": r['mechanism']} for r in picked],
+    "cmpd": [{"n": r['compound'], "c": r['concentration'], "m": r['mechanism'],
+              "s": r['smiles']} for r in picked],
     "truth": TRUTH,
 }
 blob = base64.b64encode(zlib.compress(json.dumps(DATA, separators=(",", ":")).encode(), 9)).decode()
@@ -275,13 +276,24 @@ PRE = ("Examine how the single-cell sample, captured in 'Source:', responds tran
        "You are given the dataset-wide average prediction in 'Mean Global prediction:' "
        "and you need to predict the residual from that mean to the true final expression.")
 
+# The template is FIXED; see the model card. Runs 1-4 of this project omitted
+# the turn markers and the SMILES line, and replaced the three documented drug
+# lines with one free-text "Perturbation:" line.
+WRAP = "<bos><|turn>user\\n%s<turn|>\\n<|turn>model\\n"
+
+for _m in ("<bos>", "<|turn>", "<turn|>"):
+    _ids = tok(_m, add_special_tokens=False)["input_ids"]
+    assert len(_ids) == 1, "%r is not a single token (%r) - STOP" % (_m, _ids)
+print("turn markers are real tokens", flush=True)
+
 def build(pert, src, mg):
-    return (PRE + "\\n\\n" + pert + "\\n\\nSource: " + src +
-            "\\n\\nMean Global prediction: " + mg + "\\nTarget: ")
+    return WRAP % (PRE + "\\n\\n" + pert + "\\n\\nSource: " + src +
+                   "\\n\\nMean Global prediction: " + mg + "\\nTarget: ")
 
 def score_slow(prompt, gene):
     """Reference implementation: one full forward pass over prompt + '+GENE'."""
-    enc = tok(prompt, return_tensors="pt").to(model.device)
+    enc = tok(prompt, return_tensors="pt",
+              add_special_tokens=False).to(model.device)
     pid = enc["input_ids"]
     cont = tok("+" + gene, add_special_tokens=False)["input_ids"]
     full = torch.cat([pid, torch.tensor([cont], device=pid.device)], dim=1)
@@ -327,7 +339,8 @@ def score_context(prompt, plan):
     pid0, fast, slow = plan
     res = {}
     if fast:
-        enc = tok(prompt, return_tensors="pt").to(model.device)
+        enc = tok(prompt, return_tensors="pt",
+              add_special_tokens=False).to(model.device)
         pid = enc["input_ids"]; n = pid.shape[1]
         full = torch.cat([pid, torch.tensor([[pid0]], device=pid.device)], dim=1)
         with torch.no_grad():
@@ -389,8 +402,9 @@ if not FAST:
 
 t0 = time.time(); fh = open(OUT, "a")
 for i, (c, x) in enumerate(todo):
-    pert = ("Perturbation: " + c["n"] + " at " + c["c"] +
-            ". Mechanism: " + c["m"] + ". Cell line: " + x["id"].split("__")[1] + ".")
+    pert = ("Drug name: " + c["n"] +
+            "\\nDrug SMILES: " + c["s"] +
+            "\\nConcentration: " + c["c"])
     prompt = build(pert, x["src"], x["mg"])
 
     vals = score_context(prompt, PLAN)

@@ -42,6 +42,34 @@ VOCAB = 20000
 BUMP = 3.0          # planted pos-arm advantage for immune genes
 ARM_POS, ARM_NEU = 777, 778
 
+
+def _pos_src_prefixes():
+    """Distinctive head of each pos-arm Source: sentence, from the notebook's
+    own payload -- so the stub identifies the arm the same way the model must.
+    """
+    import base64
+    import json as _j
+    import re as _re
+    import zlib as _z
+
+    out = []
+    for name in ("phanetra_gpnmb_kaggle.ipynb", "phanetra_gpnmb_colab.ipynb"):
+        p = ROOT / "notebooks" / name
+        if not p.exists():
+            continue
+        src = "".join(_j.loads(p.read_text())["cells"][-1]["source"])
+        m = _re.search(r'b64decode\("([A-Za-z0-9+/=]+)"\)', src)
+        if not m:
+            continue
+        D = _j.loads(_z.decompress(base64.b64decode(m.group(1))).decode())
+        out += [c["src"][:60] for c in D["ctx"] if c.get("arm") == "pos"]
+        break
+    assert out, "no pos-arm contexts found in the payload"
+    return out
+
+
+POS_SRC = _pos_src_prefixes()
+
 IMMUNE = ["CXCL13", "CXCL9", "CXCL10", "CD8A", "GZMB", "PRF1", "IFNG",
           "LAG3", "PDCD1", "CD274"]
 # Genes the stub tokenizer deliberately splits, to exercise the slow path and
@@ -78,8 +106,14 @@ class StubTok:
             self._next += 1
         return self._ids[g]
 
+    # The real tokenizer carries the turn markers as single added tokens, and
+    # the screen cell asserts exactly that before it spends a GPU hour.
+    MARKERS = {"<bos>": 2, "<|turn>": 3, "<turn|>": 4}
+
     def __call__(self, text, return_tensors=None, add_special_tokens=True):
-        if text == "+":
+        if text in self.MARKERS:
+            ids = [self.MARKERS[text]]
+        elif text == "+":
             ids = [self.PLUS]
         elif text.startswith("+") and len(text) > 1:
             g = text[1:]
@@ -90,7 +124,14 @@ class StubTok:
             # Encode the prompt's content so different contexts get different
             # logits, and mark which arm it belongs to.
             hv = h(text)
-            arm = ARM_POS if "GSM" in text else ARM_NEU
+            # Which arm this prompt belongs to must be read from the Source:
+            # gene list, because that is the only place the information lives.
+            # This used to key on "GSM" in the text, which worked only because
+            # the old non-compliant prompt carried a "Cell line:" line holding
+            # the GEO sample id. The documented template has no such field, so
+            # the real model -- like this stub -- can only tell the arms apart
+            # by their expression profiles.
+            arm = ARM_POS if any(p in text for p in POS_SRC) else ARM_NEU
             ids = [3, arm] + [9 + (hv >> (4 * i)) % 300 for i in range(4)]
         if return_tensors == "pt":
             return Enc(input_ids=torch.tensor([ids]))

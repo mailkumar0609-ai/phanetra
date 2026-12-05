@@ -29,8 +29,18 @@ class Enc(dict):
 class StubTok:
     eos_token_id = 0
 
-    def __call__(self, text, return_tensors=None):
-        return Enc(input_ids=torch.zeros((1, 8), dtype=torch.long))
+    # The real tokenizer has the turn markers as single tokens, and the cell
+    # asserts that. Mirror it, or the dry run fails on a real contract.
+    MARKERS = {"<bos>", "<|turn>", "<turn|>"}
+
+    def __call__(self, text, return_tensors=None, add_special_tokens=True):
+        n = 1 if text in self.MARKERS else 8
+        return Enc(input_ids=torch.zeros((1, n), dtype=torch.long))
+
+    pad_token_id = 0
+
+    def convert_tokens_to_ids(self, t):
+        return {"<bos>": 2, "<|turn>": 3, "<turn|>": 4}.get(t, -1)
 
     def decode(self, ids, skip_special_tokens=True):
         return self._text
@@ -92,9 +102,21 @@ def run():
             # patch build() output into the stub via a tracing tokenizer call
             orig_call = StubTok.__call__
 
-            def traced(self, text, return_tensors=None):
-                model.prompt = text
-                return orig_call(self, text, return_tensors)
+            def traced(self, text, return_tensors=None, add_special_tokens=True):
+                if text not in StubTok.MARKERS:
+                    model.prompt = text
+                    # The prompt contract, checked on every generation rather
+                    # than once: four runs were lost to deviations from it.
+                    assert text.startswith("<bos><|turn>user\n"), \
+                        "prompt is not wrapped in the turn markers"
+                    assert text.endswith("Target: <turn|>\n<|turn>model\n"), \
+                        "wrap does not close correctly after 'Target: '"
+                    assert not add_special_tokens, \
+                        "add_special_tokens must be False or <bos> doubles"
+                    assert "\nDrug SMILES: " in text, "no SMILES line"
+                    assert "Perturbation:" not in text, \
+                        "the old free-text perturbation line is still there"
+                return orig_call(self, text, return_tensors, add_special_tokens)
 
             StubTok.__call__ = traced
             with contextlib.redirect_stdout(buf):

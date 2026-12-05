@@ -46,7 +46,31 @@ REPORT = ["CYP24A1", "CYP26A1", "RARB", "CDKN1A",
           "GPNMB", "ERBB2", "EGFR", "MSLN", "IL13RA2", "TACSTD2", "CD276",
           "TAS2R43", "OR2T1", "KRTAP4-1", "DEFB118", "OR5K1"]
 
-VEHICLE = {"n": "VEHICLE", "c": "0 uM", "m": "DMSO vehicle control, no active compound"}
+VEHICLE = {"n": "DMSO", "c": "0 uM", "s": "CS(=O)C",
+           "m": "DMSO vehicle control, no active compound"}
+
+
+def smiles_table() -> dict:
+    """compound -> SMILES, from our own CSVs.
+
+    The SMILES were on disk all along; the earlier prompt simply dropped them.
+    The model card asks for `Drug SMILES:` as its own line, and for a chemical
+    perturbation the structure is most of what the model has to go on.
+    """
+    import glob
+
+    sm: dict = {}
+    for f in sorted(glob.glob(str(ROOT / "data/*.csv"))):
+        try:
+            df = pd.read_csv(f)
+        except Exception:
+            continue
+        if "compound" not in df.columns or "smiles" not in df.columns:
+            continue
+        for name, s in zip(df["compound"], df["smiles"]):
+            if isinstance(s, str) and s.strip():
+                sm.setdefault(str(name).upper(), s.strip())
+    return sm
 
 
 def payload() -> dict:
@@ -69,13 +93,35 @@ def payload() -> dict:
     ).group(1)
     D = json.loads(zlib.decompress(base64.b64decode(cmp_src)).decode())
 
+    # attach SMILES; a canonical compound without one would silently gut the
+    # very test this notebook exists to run, so that is a hard failure.
+    # Scope: vehicle + the canonical compounds only.
+    #
+    # Raising the cap from 512 to the documented 8192 makes each generation up
+    # to 16x longer, and 30 compounds x 2 lines would no longer fit a Kaggle
+    # session. The canonical set IS the primary readout (see the module
+    # docstring) -- the antigen panel cannot be interpreted until the
+    # pharmacology check passes. 9 x 2 = 18 pairs.
+    sm = smiles_table()
+    cmpd = [dict(VEHICLE)]
+    for c in D["cmpd"]:
+        if c["n"].upper() not in CANON:
+            continue
+        c = dict(c)
+        c["s"] = sm.get(c["n"].upper(), "")
+        cmpd.append(c)
+    missing = [c["n"] for c in cmpd if not c["s"]]
+    assert not missing, "no SMILES for: %s" % missing
+    bad_canon = [k for k in CANON if k not in {c["n"].upper() for c in cmpd}]
+    assert not bad_canon, "canonical compounds absent from panel: %s" % bad_canon
+
     dec_w = base64.b64encode((ROOT / "assets/tahoe/model.safetensors").read_bytes()).decode()
     return {
         "genes": genes,
         "base": {k: base64.b64encode(v.tobytes()).decode() for k, v in base.items()},
         "ctx": [{"id": c["context"], "line": c["cell_line"],
                  "src": c["source"], "mg": c["mean_global"]} for c in ctx],
-        "cmpd": [VEHICLE] + D["cmpd"],
+        "cmpd": cmpd,
         "dec_cfg": json.loads((ROOT / "assets/tahoe/config.json").read_text()),
         "dec_w": dec_w,
         "canon": CANON,
@@ -265,18 +311,50 @@ PRE = ("Examine how the single-cell sample, captured in 'Source:', responds tran
        "You are given the dataset-wide average prediction in 'Mean Global prediction:' "
        "and you need to predict the residual from that mean to the true final expression.")
 
+# The template is FIXED. Every earlier run in this project deviated from it in
+# four ways at once, and got lists that never contained a single -GENE:
+#   1. the prompt was never wrapped in the turn markers;
+#   2. one free-text "Perturbation:" line replaced the three documented ones,
+#      so the model never saw the molecular structure at all;
+#   3. greedy decoding, where the card specifies sampling at 0.7;
+#   4. a 512-token cap, which truncated 37% of the lists.
+# Do not reword the preamble, add a system prompt, or insert a <|think|> token.
+WRAP = "<bos><|turn>user\n%s<turn|>\n<|turn>model\n"
+
 def build(c, x):
-    pert = ("Perturbation: " + c["n"] + " at " + c["c"] +
-            ". Mechanism: " + c["m"] + ". Cell line: " + x["line"] + ".")
+    pert = ("Drug name: " + c["n"] +
+            "\nDrug SMILES: " + c["s"] +
+            "\nConcentration: " + c["c"])
     return (PRE + "\n\n" + pert + "\n\nSource: " + x["src"] +
             "\n\nMean Global prediction: " + x["mg"] + "\nTarget: ")
 
-MAX_NEW = 512
+# Fail loudly if the turn markers are not real tokens: wrapping the prompt in
+# them as plain text would be worse than not wrapping it at all.
+for _m in ("<bos>", "<|turn>", "<turn|>"):
+    _ids = tok(_m, add_special_tokens=False)["input_ids"]
+    assert len(_ids) == 1, "%r is not a single token (%r) - STOP" % (_m, _ids)
+print("turn markers are real tokens", flush=True)
+
+# Stop on BOTH eos and <turn|>, as the card's generate() does. Without the
+# <turn|> stop an 8192-token cap is not a cap but a target: the model finishes
+# its list, emits the turn marker, and would then ramble to the limit. This is
+# the difference between a 90-minute run and one that cannot finish.
+EOS = [tok.eos_token_id]
+_turn = tok.convert_tokens_to_ids("<turn|>")
+if _turn is not None and _turn >= 0:
+    EOS.append(_turn)
+print("stop ids:", EOS, flush=True)
+
+MAX_NEW = 8192
 @torch.no_grad()
 def generate(prompt):
-    enc = tok(prompt, return_tensors="pt").to(model.device)
-    out = model.generate(**enc, max_new_tokens=MAX_NEW, do_sample=False,
-                         pad_token_id=tok.eos_token_id)
+    # add_special_tokens=False, or <bos> is added twice.
+    enc = tok(WRAP % prompt, return_tensors="pt",
+              add_special_tokens=False).to(model.device)
+    out = model.generate(**enc, max_new_tokens=MAX_NEW,
+                         do_sample=True, temperature=0.7, top_k=64, top_p=0.95,
+                         pad_token_id=tok.pad_token_id or tok.eos_token_id,
+                         eos_token_id=EOS)
     new = out[0, enc["input_ids"].shape[1]:]
     hit_cap = int(new.shape[0]) >= MAX_NEW
     return tok.decode(new, skip_special_tokens=True), hit_cap
@@ -294,19 +372,44 @@ print("checkpoint:", OUT, "| already done:", len(done), flush=True)
 
 pairs = [(c, x) for c in D["cmpd"] for x in D["ctx"]]
 todo = [p for p in pairs if (p[0]["n"], p[1]["id"]) not in done]
-print("pairs %d | todo %d | ~37 s each -> ~%.0f min"
-      % (len(pairs), len(todo), len(todo) * 37 / 60), flush=True)
+print("pairs %d | todo %d" % (len(pairs), len(todo)), flush=True)
+print("cap is now %d tokens (was 512), so per-pair time is measured, not"
+      " assumed - projection prints after the first pair." % MAX_NEW, flush=True)
 
 fh = open(OUT, "a"); t0 = time.time(); caps = 0
 for i, (c, x) in enumerate(todo):
+    # Sampling is what the card specifies, so seed per pair: the run stays
+    # reproducible and a resumed checkpoint regenerates identically.
+    torch.manual_seed(zlib.crc32((c["n"] + "|" + x["id"]).encode()) & 0x7FFFFFFF)
     text, hit = generate(build(c, x))
     r, n_up, n_dn = residual(text, BASE[x["line"]])
     caps += hit
     rec = {"cmpd": c["n"], "ctx": x["id"], "line": x["line"],
            "n_up": n_up, "n_down": n_dn, "hit_cap": hit,
+           # Raw generation, kept this time. Its absence is what forced the
+           # last diagnostic round: with only counts we could not tell an
+           # unnamed gene from an unparseable output.
+           "raw": text[:4000],
            "d": {g: round(float(r[GIDX[g]]), 6) for g in D["report"] if g in GIDX}}
     fh.write(json.dumps(rec) + "\n"); fh.flush()
-    print("REC " + json.dumps(rec, separators=(",", ":")), flush=True)
+    # The file keeps `raw`; the console line does not, or 62 lists of up to
+    # 8192 tokens would bury the run's own progress output.
+    print("REC " + json.dumps({k: v for k, v in rec.items() if k != "raw"},
+                              separators=(",", ":")), flush=True)
+    if i == 0:
+        print("--- first generation, verbatim (prompt contract check) ---")
+        print(text[:1500])
+        print("--- end ---")
+        per = time.time() - t0
+        print("first pair took %.0f s -> %d pairs ~= %.1f h"
+              % (per, len(todo), per * len(todo) / 3600))
+        if per * len(todo) > 8 * 3600:
+            print("WARNING: projected over 8 h. The checkpoint resumes, so a"
+                  " timeout loses nothing, but expect to re-commit.")
+        if n_dn == 0:
+            print("NOTE: still no -GENE in the first list. If that holds across"
+                  " the run, the prompt contract was not the cause.")
+        print(flush=True)
     if (i + 1) % 10 == 0 or i == 0:
         el = time.time() - t0
         print("%d/%d  %.1f s/gen  eta %.1f min  truncated so far %d"
@@ -322,11 +425,12 @@ by = {}
 for r in recs:
     by.setdefault(r["ctx"], {})[r["cmpd"]] = r["d"]
 
-print("\n=== PHARMACOLOGY SANITY CHECK (compound minus vehicle, per context) ===")
+VEH = D["cmpd"][0]["n"]   # payload puts the vehicle first; never hardcode it
+print("\n=== PHARMACOLOGY SANITY CHECK (compound minus %s, per context) ===" % VEH)
 print("compound,context,gene,delta_vs_vehicle")
 hits = 0; tests = 0
 for ctx, m in by.items():
-    if "VEHICLE" not in m:
+    if VEH not in m:
         continue
     for cmpd, want in D["canon"].items():
         if cmpd not in m:
@@ -334,7 +438,7 @@ for ctx, m in by.items():
         for g in want:
             if g not in m[cmpd]:
                 continue
-            e = m[cmpd][g] - m["VEHICLE"][g]
+            e = m[cmpd][g] - m[VEH][g]
             tests += 1; hits += e > 0
             print("%s,%s,%s,%+.6f" % (cmpd, ctx, g, e), flush=True)
 print("\ncanonical responses in the right direction: %d/%d" % (hits, tests), flush=True)
@@ -345,8 +449,8 @@ else:
     print("\n=== ANTIGEN PANEL (compound minus vehicle, averaged over contexts) ===")
     rows = []
     for g in D["report"]:
-        es = [m[c][g] - m["VEHICLE"][g] for m in by.values() if "VEHICLE" in m
-              for c in m if c != "VEHICLE" and g in m[c]]
+        es = [m[c][g] - m[VEH][g] for m in by.values() if VEH in m
+              for c in m if c != VEH and g in m[c]]
         if es:
             rows.append((g, float(np.mean(es)), float(np.std(es)),
                          int(sum(1 for e in es if e != 0)), len(es)))
