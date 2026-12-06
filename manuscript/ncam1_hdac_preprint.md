@@ -19,7 +19,8 @@ header-includes:
 \begin{center}
 \small
 Independent Researcher, Patna, Bihar, India\\[2pt]
-ORCID: \href{https://orcid.org/0009-0008-7913-7056}{0009-0008-7913-7056} \quad Correspondence: \href{mailto:mail.kumar0609@gmail.com}{\texttt{mail.kumar0609@gmail.com}}
+ORCID: \href{https://orcid.org/0009-0008-7913-7056}{0009-0008-7913-7056} \quad Correspondence: \href{mailto:mail.kumar0609@gmail.com}{\texttt{mail.kumar0609@gmail.com}}\\[2pt]
+Preprint DOI: \href{https://doi.org/10.5281/zenodo.24899445}{10.5281/zenodo.24899445}
 \end{center}
 
 \vspace{1em}
