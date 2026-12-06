@@ -19,7 +19,7 @@ header-includes:
 \begin{center}
 \small
 Independent Researcher, Patna, Bihar, India\\[2pt]
-ORCID: \texttt{[insert ORCID iD]} \quad Correspondence: \texttt{[insert email]}
+ORCID: \href{https://orcid.org/0009-0008-7913-7056}{0009-0008-7913-7056} \quad Correspondence: \texttt{[insert email]}
 \end{center}
 
 \vspace{1em}
@@ -320,11 +320,11 @@ an estimated 61 hours to approximately 40 minutes.
 
 ## Declarations
 
-**Competing interests.** [State any competing interests, or: The author
-declares no competing interests.]
+**Competing interests.** The author is developing commercial applications of
+pharmacological antigen-modulation screening.
 
-**Funding.** [State funding, or: This research received no specific grant from
-any funding agency.]
+**Funding.** This research received no specific grant from any funding agency
+in the public, commercial or not-for-profit sectors.
 
 **Data availability.** Tahoe-100M is publicly available and its dataset card
 states a CC0 1.0 licence (Zhang et al., 2025). Derived tables supporting this
