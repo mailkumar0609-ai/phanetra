@@ -2,6 +2,57 @@
 
 *From Greek* phainein *— to bring to light.*
 
+**Which drug classes raise which CAR-T / ADC target antigens, and which of those
+associations are specific rather than an artifact of dying cells.**
+
+## The paper
+
+**HDAC inhibition specifically induces NCAM1 across 50 cancer cell lines**
+Munna Kumar, 2026. DOI: [10.5281/zenodo.24899445](https://doi.org/10.5281/zenodo.24899445)
+
+90 antigens across 56,827 drug-dose-cell-line conditions from the published
+pseudobulk differential-expression tables of Tahoe-100M (CC0). Of 659 raw
+mechanism-antigen associations, one survives correction against its own
+mechanism class's transcriptional background: HDAC inhibition raises NCAM1
+(CD56), median +1.67 log2, in 43 of 50 lines and 13 tumour types, carried by
+four structurally independent inhibitors, dose-dependent, and *stronger* where
+cells survive — which rules out cytotoxic stress. The largest raw signal in the
+dataset (CLDN6 under protein-synthesis inhibitors) is reported as a failure
+because it occurs only in dying cells.
+
+The result is transcript-level. Flow cytometry is required before this can be
+called a change in surface antigen.
+
+### Reproducing it
+
+| What | Where |
+|---|---|
+| Manuscript source and PDF | `manuscript/` |
+| Figures 1 and 2 | `figures/` |
+| Tahoe extraction notebook builder | `scripts/build_tahoe_probe_notebook.py` |
+| Mechanism-class map (the analysis) | `scripts/build_mechanism_map_notebook.py` |
+| Generated notebooks, as run | `notebooks/tahoe_antigen_extract.ipynb`, `notebooks/tahoe_mechanism_map.ipynb` |
+| Integration tests against live Tahoe data | `tests/integration_tahoe.py`, `tests/integration_mechanism.py` |
+| Prior-art review | `docs/novelty-check.md` |
+| Data licences | `DATA_LICENSES.md` |
+
+The notebooks fetch Tahoe-100M shards directly from HuggingFace; no local copy
+of the 88.9 GB dataset is needed. Each shard is downloaded whole and queried
+locally — a remote filtered read is ~70x slower, because `gene_name` carries no
+row-group statistics.
+
+---
+
+# Earlier work: the CellGemma screen (superseded)
+
+Everything below describes the project's original thesis — using Google's
+CellGemma to *predict* antigen-boosting compounds. It is kept because the code
+runs and the negative result is informative, but it is **not** the method behind
+the paper above. Nine runs across two instruments recovered 1 of 11
+pre-registered signals; the approach was abandoned in favour of measured data.
+
+
+
 
 Find small molecules predicted to raise a CAR-T / ADC target antigen on resistant
 solid tumour cells — so a lab can pretreat the tumour and make it visible to the

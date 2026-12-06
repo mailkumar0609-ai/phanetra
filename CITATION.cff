@@ -1,0 +1,26 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite it as below."
+title: "HDAC inhibition specifically induces NCAM1 across 50 cancer cell lines"
+abstract: >-
+  A survey of 90 CAR-T and ADC target antigens across 56,827
+  drug-dose-cell-line conditions in Tahoe-100M. After correcting each
+  antigen against its own mechanism class's transcriptional background,
+  one association of 659 survives: HDAC inhibition raises NCAM1 (CD56).
+authors:
+  - family-names: Kumar
+    given-names: Munna
+    orcid: "https://orcid.org/0009-0008-7913-7056"
+    affiliation: "Independent Researcher, Patna, Bihar, India"
+date-released: 2026-12-06
+version: v1
+license: CC-BY-4.0
+type: article
+doi: 10.5281/zenodo.24899445
+url: "https://github.com/mailkumar0609-ai/phanetra"
+keywords:
+  - CAR-T
+  - NCAM1
+  - CD56
+  - HDAC inhibitor
+  - antigen density
+  - Tahoe-100M
