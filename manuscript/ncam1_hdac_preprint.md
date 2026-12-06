@@ -19,7 +19,7 @@ header-includes:
 \begin{center}
 \small
 Independent Researcher, Patna, Bihar, India\\[2pt]
-ORCID: \href{https://orcid.org/0009-0008-7913-7056}{0009-0008-7913-7056} \quad Correspondence: \texttt{[insert email]}
+ORCID: \href{https://orcid.org/0009-0008-7913-7056}{0009-0008-7913-7056} \quad Correspondence: \href{mailto:mail.kumar0609@gmail.com}{\texttt{mail.kumar0609@gmail.com}}
 \end{center}
 
 \vspace{1em}
@@ -330,10 +330,10 @@ in the public, commercial or not-for-profit sectors.
 states a CC0 1.0 licence (Zhang et al., 2025). Derived tables supporting this
 analysis, comprising the per-class specificity scores for all 1,695 class-gene
 pairs, the uncorrected mechanism-antigen map, and the extracted 90-gene
-differential-expression table, are available at [insert repository URL].
+differential-expression table, are available at \url{https://github.com/mailkumar0609-ai/phanetra}.
 
 **Code availability.** Extraction and analysis notebooks, the statistical
-controls and the integration tests are available at [insert repository URL].
+controls and the integration tests are available at \url{https://github.com/mailkumar0609-ai/phanetra}.
 
 ## References
 
