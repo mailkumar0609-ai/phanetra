@@ -141,7 +141,10 @@ def payload() -> dict:
 CELL_DEPS = '''# Phanetra - genome-wide logit screen. Dependencies.
 # GPU check FIRST: a CPU runtime discovered after pip wastes a minute and, if
 # interrupted, leaves transformers uninstalled-but-not-reinstalled.
-import sys
+import os, sys
+# Must be set BEFORE torch initialises CUDA. Run 8's OOM report named this:
+# 2.28 GiB was reserved-but-unallocated, i.e. lost to fragmentation.
+os.environ.setdefault("PYTORCH_CUDA_ALLOC_CONF", "expandable_segments:True")
 try:
     import torch
 except Exception as e:
@@ -157,7 +160,7 @@ if not torch.cuda.is_available():
         "carry into the commit, or the weekly GPU quota is spent.")
 print("GPUs:", torch.cuda.device_count(), "|", torch.cuda.get_device_name(0))
 
-import os, shutil, socket
+import shutil, socket
 ON_KAGGLE = os.path.isdir("/kaggle/working")
 if ON_KAGGLE:
     os.environ["HF_HOME"] = "/kaggle/temp/hf"
@@ -247,6 +250,34 @@ missing = [g for g in D["interest"] if g not in fast and g not in slow_interest]
 if missing:
     print("WARNING: not scorable at all:", missing)
 
+# Only the LAST FEW logit rows are ever used, so only those get computed.
+#
+# A full forward returns logits for every position: ~2,000 prompt tokens x
+# ~282,000 vocab, and Gemma's final_logit_softcapping then makes two more
+# copies of that tensor (divide, tanh). That is a 2.16 GiB allocation on a
+# 14.56 GiB T4 that already holds the weights -- it OOMs, which is exactly
+# what happened on pass 1 of run 8. logits_to_keep=k computes only the last k
+# rows, cutting that by ~1000x. The kwarg was renamed from
+# num_logits_to_keep, so try both before giving up.
+_KEEP_KW = None
+def _fwd(full, keep):
+    global _KEEP_KW
+    if _KEEP_KW is None:
+        for name in ("logits_to_keep", "num_logits_to_keep"):
+            try:
+                out = model(full, **{name: keep})
+                _KEEP_KW = name
+                print("   (using %s=%d)" % (name, keep), flush=True)
+                return out
+            except TypeError:
+                continue
+        _KEEP_KW = ""   # unsupported: fall back to the full tensor
+        print("   WARNING: logits_to_keep unsupported; full logits may OOM",
+              flush=True)
+    if _KEEP_KW:
+        return model(full, **{_KEEP_KW: keep})
+    return model(full)
+
 @torch.no_grad()
 def pass_all(prompt):
     """logP('+g') for every fast gene, from ONE forward pass.
@@ -254,16 +285,24 @@ def pass_all(prompt):
     Rows: position n-1 predicts the token at n. So the row before '+' gives
     logP('+'), and the row AT '+' is the distribution over what follows it.
     logP('+g') = logP('+') + logP(g | ... '+').
+
+    With logits_to_keep=2 those two rows are the only ones returned, so index
+    them from the END rather than by absolute position.
     """
     enc = tok(prompt, return_tensors="pt", add_special_tokens=False).to(model.device)
     pid = enc["input_ids"]
     full = torch.cat([pid, torch.tensor([[PLUS]], device=pid.device)], dim=1)
-    logits = model(full).logits
+    lg = _fwd(full, 2).logits
     n = pid.shape[1]
-    lp_plus = torch.log_softmax(logits[0, n - 1].float(), -1)[PLUS].item()
-    after = torch.log_softmax(logits[0, n].float(), -1)
+    # last two rows when trimmed, absolute positions when not
+    i_plus, i_after = (-2, -1) if lg.shape[1] == 2 else (n - 1, n)
+    lp_plus = torch.log_softmax(lg[0, i_plus].float(), -1)[PLUS].item()
+    after = torch.log_softmax(lg[0, i_after].float(), -1)
     idx = torch.tensor([fast[g] for g in FAST_ORDER], device=after.device)
-    return (after[idx] + lp_plus).cpu().numpy()
+    out = (after[idx] + lp_plus).cpu().numpy()
+    del lg, after
+    torch.cuda.empty_cache()
+    return out
 
 @torch.no_grad()
 def pass_one(prompt, gene):
@@ -272,32 +311,55 @@ def pass_one(prompt, gene):
     pid = enc["input_ids"]
     cont = tok("+" + gene, add_special_tokens=False)["input_ids"]
     full = torch.cat([pid, torch.tensor([cont], device=pid.device)], dim=1)
-    lg = model(full).logits
+    k = len(cont) + 1
+    lg = _fwd(full, k).logits
     n = pid.shape[1]
-    return sum(torch.log_softmax(lg[0, n + i - 1].float(), -1)[t].item()
-               for i, t in enumerate(cont))
+    base = lg.shape[1] - k if lg.shape[1] == k else n - 1
+    total = sum(torch.log_softmax(lg[0, base + i].float(), -1)[t].item()
+                for i, t in enumerate(cont))
+    del lg
+    torch.cuda.empty_cache()
+    return total
 
 FAST_ORDER = sorted(fast)
 GI = {g: i for i, g in enumerate(FAST_ORDER)}
 
 OUTDIR = next((d for d in ("/kaggle/working", "/content") if os.path.isdir(d)), ".")
 OUTF = os.path.join(OUTDIR, "phanetra_logit.npz")
+CKDIR = os.path.join(OUTDIR, "logit_ck")
+os.makedirs(CKDIR, exist_ok=True)
 import numpy as np
 
+# Per-pair checkpoints. Run 8 OOMed on pass 1 of 18 and lost everything,
+# because results only reached disk after the loop. 18 x 18,668 float32 is
+# 1.3 MB in total, so there is no reason not to write each pass immediately.
+def ckpath(c, x):
+    return os.path.join(CKDIR, ("%s__%s.npy" % (c, x)).replace("/", "_"))
+
 pairs = [(c, x) for c in D["cmpd"] for x in D["ctx"]]
-print("passes: %d (+ %d slow x %d pairs) | ~26 s each"
+print("passes: %d (+ %d slow x %d pairs) | ~20 s each"
       % (len(pairs), len(slow_interest), len(pairs)), flush=True)
 
 LP, SLOWLP = {}, {}
-t0 = time.time()
+t0, n_new = time.time(), 0
 for i, (c, x) in enumerate(pairs):
+    key = (c["n"], x["id"])
+    cp = ckpath(*key)
+    if os.path.exists(cp):
+        LP[key] = np.load(cp)
+        SLOWLP[key] = {}
+        print("%d/%d  %s x %s  (from checkpoint)"
+              % (i + 1, len(pairs), c["n"], x["line"]), flush=True)
+        continue
     p = build(c, x)
-    LP[(c["n"], x["id"])] = pass_all(p)
-    SLOWLP[(c["n"], x["id"])] = {g: pass_one(p, g) for g in slow_interest}
+    LP[key] = pass_all(p)
+    np.save(cp, LP[key])
+    SLOWLP[key] = {g: pass_one(p, g) for g in slow_interest}
+    n_new += 1
     el = time.time() - t0
     print("%d/%d  %s x %s  %.0f s/pass  eta %.0f min"
-          % (i + 1, len(pairs), c["n"], x["line"], el / (i + 1),
-             (len(pairs) - i - 1) * el / (i + 1) / 60), flush=True)
+          % (i + 1, len(pairs), c["n"], x["line"], el / n_new,
+             (len(pairs) - i - 1) * el / n_new / 60), flush=True)
 
 np.savez_compressed(OUTF, genes=np.array(FAST_ORDER),
                     **{"%s|%s" % k: v for k, v in LP.items()})

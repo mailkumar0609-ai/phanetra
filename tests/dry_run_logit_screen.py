@@ -103,7 +103,11 @@ class StubModel:
     def eval(self):
         return self
 
-    def __call__(self, input_ids):
+    kept = []          # records the logits_to_keep values actually requested
+
+    def __call__(self, input_ids, logits_to_keep=None):
+        # Mirrors transformers: only the last k rows are returned. The screen
+        # then has to index from the END, which is what this exercises.
         n = input_ids.shape[1]
         m = re.search(r"Drug name: ([^\n]+)", self.prompt)
         c = m.group(1).strip() if m else "?"
@@ -134,6 +138,9 @@ class StubModel:
                     k = gene + suf
                     if k in self.tok.ids:
                         lg[0, :, self.tok.ids[k]] += bump
+        if logits_to_keep:
+            StubModel.kept.append(int(logits_to_keep))
+            lg = lg[:, -int(logits_to_keep):, :]
         return Logits(lg)
 
 
@@ -224,6 +231,17 @@ def run():
        "%s/%s" % null.groups())
     ck("verdict is POSITIVE", "POSITIVE:" in out)
     ck("slow (multi-token) genes were scored", "slow genes of interest:" in out)
+    # Run 8 OOMed because the full logit tensor was materialised. The screen
+    # must request trimmed logits AND index the trimmed rows correctly -- the
+    # planted-signal assertion above is what proves the indexing, since the
+    # bumped gene is only found if the right row is read.
+    ck("logits were trimmed (the run-8 OOM fix)", StubModel.kept != [],
+       "logits_to_keep=%s" % sorted(set(StubModel.kept)))
+    # pass_all asks for 2; pass_one asks for len(cont)+1 on a multi-token
+    # gene, so small values above 2 are correct, not a leak.
+    ck("genome-wide pass keeps exactly 2 rows", 2 in set(StubModel.kept))
+    ck("no pass materialises a large logit tensor",
+       max(StubModel.kept) <= 8, "max logits_to_keep=%d" % max(StubModel.kept))
     print("\nlogit screen executed cleanly; the z absorbs a %+.0f log-unit"
           " global offset" % GLOBAL_OFFSET)
 
