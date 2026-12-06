@@ -64,8 +64,17 @@ def check(path):
         for j, l in enumerate(src.split("\n"), 1):
             if re.match(r'^\s+(%|!)(pip|conda|load_ext)\b', l):
                 errs.append("cell %d line %d: indented magic %r" % (i, j, l.strip()))
-    if nb.get("metadata", {}).get("accelerator") != "GPU":
-        errs.append("metadata.accelerator is not GPU")
+    # Require accelerator metadata only where a GPU is actually used.
+    # Without it Kaggle can commit a notebook on a CPU image even when the
+    # interactive session had a GPU -- which is what happened to one earlier
+    # run (torch 2.11.0+cpu in the commit). A pure data job needs no GPU and
+    # must not be flagged for lacking the metadata.
+    all_src = "\n".join("".join(c["source"]) for c in nb.get("cells", [])
+                        if c.get("cell_type") == "code")
+    uses_gpu = ("torch.cuda" in all_src or "device_map" in all_src
+                or "load_in_4bit" in all_src)
+    if uses_gpu and nb.get("metadata", {}).get("accelerator") != "GPU":
+        errs.append("uses a GPU but metadata.accelerator is not GPU")
     return n_code, errs
 
 if __name__ == "__main__":
