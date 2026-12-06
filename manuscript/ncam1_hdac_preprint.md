@@ -46,9 +46,13 @@ genes tested and 22 times the class's own median, in 43 of 50 cell lines and
 effect is dose-dependent and strengthens as treated cells survive, which
 excludes cytotoxic stress as its cause. The strongest raw signal in the
 dataset, CLDN6 under protein synthesis inhibitors, is reported here as a
-failure because it occurs exclusively in dying cells. These results are
-transcript-level; flow cytometry is required before NCAM1 induction can be
-called a change in surface antigen.
+failure because it occurs exclusively in dying cells. A second failure, SW 1271,
+is reported for the same reason. The effect varies by tumour type: it is largest
+in PANC-1, where NCAM1 is near-absent at baseline and rises dose-dependently to
+a treated baseMean of 1018, and roughly a fifth of the panel median in SHP-77,
+the one small-cell lung line in which the antigen is genuinely expressed. These
+results are transcript-level; flow cytometry is required before NCAM1 induction
+can be called a change in surface antigen.
 
 \vspace{0.5em}
 
