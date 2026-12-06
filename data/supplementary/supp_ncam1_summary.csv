@@ -1,0 +1,4 @@
+line,untreated_like_baseMean,rows_pass_filter,hdac_median,hdac_max_baseMean,background_all_drugs
+PANC-1,16.4,1038/1245,4.41,1018.0,0.24
+SHP-77,386.6,1268/1268,0.38,1826.0,-0.08
+SW 1271,2.1,10/1265,4.16,39.0,4.1

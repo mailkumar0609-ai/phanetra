@@ -2,7 +2,7 @@
 title: "HDAC inhibition specifically induces NCAM1 across 50 cancer cell lines"
 author:
   - Munna Kumar
-date: "6 December 2026"
+date: "7 December 2026 (v2)"
 geometry: margin=2.5cm
 fontsize: 11pt
 linestretch: 1.15
@@ -247,6 +247,50 @@ NCAM1 (CD56) is an active CAR target. If the transcript result translates to
 surface protein, HDAC inhibitor priming before CAR-T infusion is a directly
 testable combination, and the precedent for that trial design already exists
 in the CD22 work.
+
+## Tumour-type dependence and a cautionary line
+
+Two lines named in the accompanying flow-cytometry protocol were examined
+individually, together with the dataset's other small-cell lung line, because
+the panel median conceals how much the effect varies by tumour type.
+
+| Line | NCAM1 baseMean, all drugs | Rows passing baseMean $\geq$ 10 | HDACi median log2FC | Max treated baseMean | All-drug background |
+|---|---|---|---|---|---|
+| PANC-1 (pancreas) | 16.4 | 1038/1245 | **+4.41** | 1018 | +0.24 |
+| SHP-77 (small cell lung) | 386.6 | 1268/1268 | **+0.38** | 1826 | $-$0.08 |
+| SW 1271 (small cell lung) | 2.1 | 10/1265 | +4.16 | 39 | +4.10 |
+
+PANC-1 shows the largest and cleanest effect in the dataset. NCAM1 is close to
+absent at baseline and rises to a treated baseMean of 1018, with a monotonic
+belinostat series of +0.58 at 0.05 $\mu$M (not significant), +1.90 at 0.5 $\mu$M
+($p_{adj} = 3.5 \times 10^{-10}$) and +5.62 at 5 $\mu$M ($p_{adj} < 10^{-300}$).
+The background across all drugs in that line is +0.24, so the effect is
+specific as well as large.
+
+SHP-77, in which NCAM1 is already well expressed, shows a much smaller increase:
++0.38, against a background of $-$0.08. The effect is therefore specific but
+roughly a fifth of the panel median in the one small-cell lung line where the
+antigen is genuinely present. Any clinical reading of this result should weigh
+that: CD56 is a neuroendocrine marker, and the tumour type in which it is the
+established target is the one where induction is weakest here.
+
+SW 1271 is reported as a second failure, alongside CLDN6. Its apparent +4.16
+is indistinguishable from its own all-drug background of +4.10, only ten of its
+1265 NCAM1 rows clear the baseMean threshold, and no treated condition exceeds a
+baseMean of 39. NCAM1 is not meaningfully expressed in that line, and the
+fold changes are ratios of near-zero counts. The same filter that excluded the
+MSLN artifact excludes this one.
+
+A final note on annotation. Carbamazepine is assigned to the HDAC inhibitor
+class in the dataset's own drug metadata. It is an anticonvulsant with marginal
+HDAC activity, and it produced no NCAM1 change in either line ($-$0.11 in
+PANC-1, $-$0.15 in SHP-77). It functions here as an unplanned negative control,
+but its presence shows that mechanism-class assignments inherit the upstream
+annotation's errors, and that class-level medians are diluted by members that
+do not act through the stated mechanism.
+
+Per-condition values for all three lines are in
+`data/supplementary/supp_ncam1_protocol_lines.csv`.
 
 ## Limitations
 
