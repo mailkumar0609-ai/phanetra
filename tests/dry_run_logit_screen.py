@@ -45,6 +45,14 @@ PLANT = {                      # compound -> {gene: log-unit bump}
 # every non-vehicle compound also gets a large global offset on EVERY gene.
 # Nothing gene-specific; run 4 mistook exactly this for signal.
 GLOBAL_OFFSET = 5.0
+PROMPT_TOKENS = 2000          # realistic: two 1,000-gene sentences
+# --notrim makes the stub ignore logits_to_keep, as a forward taking **kwargs
+# would. That exercises the absolute-position indexing fallback, which is the
+# branch a real transformers rename would route us into.
+NOTRIM = "--notrim" in sys.argv
+if NOTRIM:
+    PROMPT_TOKENS = 200       # full tensor returned; keep CPU cost sane
+RESUME = "--resume" in sys.argv
 MUTATE = "--mutate" in sys.argv
 if MUTATE:
     # run 4's artifact: a null gene riding the offset to the top
@@ -81,8 +89,14 @@ class StubTok:
                    ([self.gene_id(g + "#2")] if g.endswith("1") and
                     len(g) > 6 else []))
         else:
-            ids = [2, 3] + [11 + (zlib.crc32(text.encode()) >> (4 * i)) % 50
-                            for i in range(4)]
+            # A REALISTIC prompt length. The real prompt is two 1,000-gene
+            # sentences, ~2,000 tokens. The index arithmetic in pass_all
+            # (row n-1 vs row n, and -2 vs -1 when trimmed) is only
+            # meaningfully exercised when the prompt is much longer than the
+            # number of rows kept; a 6-token stub prompt hid that entirely.
+            h = zlib.crc32(text.encode())
+            ids = ([2, 3] + [11 + (h >> (4 * i)) % 50 for i in range(4)]
+                   + [17] * (PROMPT_TOKENS - 6))
         if return_tensors == "pt":
             return Enc(input_ids=torch.tensor([ids], dtype=torch.long))
         return Enc(input_ids=ids)
@@ -106,9 +120,26 @@ class StubModel:
     kept = []          # records the logits_to_keep values actually requested
 
     def __call__(self, input_ids, logits_to_keep=None):
-        # Mirrors transformers: only the last k rows are returned. The screen
+        # Mirrors transformers: only the last k rows come back. The screen
         # then has to index from the END, which is what this exercises.
-        n = input_ids.shape[1]
+        L = input_ids.shape[1]
+        if logits_to_keep:
+            StubModel.kept.append(int(logits_to_keep))
+        rows = L if (NOTRIM or not logits_to_keep) else int(logits_to_keep)
+
+        # Where each bump belongs, in ABSOLUTE positions, as in a real model:
+        # row p predicts the token at p+1. The continuation appended to the
+        # prompt is klen tokens long, so the row predicting "+" is
+        # L-klen-1, and the row predicting continuation token i is
+        # L-klen-1+i. pass_all appends just "+" (klen=1) and reads the gene
+        # from the row after it; pass_one appends "+GENE" (klen=2 or 3).
+        # Both paths therefore expect the gene at absolute row L-klen.
+        klen = max(L - PROMPT_TOKENS, 1)
+        off = L - rows                      # absolute -> index in the tensor
+        i_plus = L - klen - 1 - off
+        def i_tok(j):
+            return L - klen - 1 + j - off
+
         m = re.search(r"Drug name: ([^\n]+)", self.prompt)
         c = m.group(1).strip() if m else "?"
         src = re.search(r"Source: ([^\n]+)", self.prompt)
@@ -119,28 +150,32 @@ class StubModel:
         # vehicle, so the paired subtraction cancels them. That is the whole
         # reason the screen contrasts within a context.
         gb = torch.Generator().manual_seed(zlib.crc32(ctx.encode()) & 0x7FFFFFFF)
-        lg = torch.randn((1, n, self.vocab), generator=gb) * 2.0
+        lg = torch.randn((1, rows, self.vocab), generator=gb) * 2.0
 
         # Small per-pair jitter, so the effect distribution has a real spread
         # and MAD is non-zero.
         gj = torch.Generator().manual_seed(
             zlib.crc32(self.prompt.encode()) & 0x7FFFFFFF)
-        lg += torch.randn((1, n, self.vocab), generator=gj) * 0.1
+        lg += torch.randn((1, rows, self.vocab), generator=gj) * 0.1
 
+        # ROW IDENTITY MATTERS, as it does in a real model. The row that
+        # predicts "+" is NOT the row that follows it, so the planted signal
+        # lives ONLY in the final row and the "+" mass ONLY in the one before.
+        # If pass_all read the wrong row, the planted genes would be missed --
+        # which is how the planted-signal assertion doubles as a test of the
+        # -2/-1 vs n-1/n index arithmetic.
+        lg[0, i_plus, self.tok.PLUS] += 3.0
         if c != "DMSO":
             # Run 4's artifact, planted deliberately: a per-compound global
             # shift carried on the "+" token, which lands on EVERY gene's
             # score as a constant (logP('+g') = logP('+') + logP(g|'+')).
             # Median-centring must absorb it, or the instrument is unsound.
-            lg[0, :, self.tok.PLUS] += GLOBAL_OFFSET
+            lg[0, i_plus, self.tok.PLUS] += GLOBAL_OFFSET
             for gene, bump in PLANT.get(c, {}).items():
-                for suf in ("", "#2"):
+                for j, suf in enumerate(("", "#2"), start=1):
                     k = gene + suf
-                    if k in self.tok.ids:
-                        lg[0, :, self.tok.ids[k]] += bump
-        if logits_to_keep:
-            StubModel.kept.append(int(logits_to_keep))
-            lg = lg[:, -int(logits_to_keep):, :]
+                    if k in self.tok.ids and 0 <= i_tok(j) < rows:
+                        lg[0, i_tok(j), self.tok.ids[k]] += bump
         return Logits(lg)
 
 
@@ -177,17 +212,41 @@ def run():
     try:
         with tempfile.TemporaryDirectory() as td:
             os.chdir(td)
-            g = {"__name__": "__main__", "tok": tok, "model": model,
-                 "torch": torch, "np": np}
-            try:
-                with contextlib.redirect_stdout(buf):
-                    exec(compile(src, "logit_screen", "exec"), g)
-            except SystemExit as e:
-                print(buf.getvalue()[-3000:])
-                raise AssertionError("cell exited: %s" % e)
-            except Exception:
-                print(buf.getvalue()[-3000:])
-                raise
+            # RESUME runs the cell twice in the same directory. The second
+            # pass must load every checkpoint and reach an identical verdict:
+            # run 8 lost all 18 passes to one OOM because nothing reached
+            # disk until the loop finished, so the resume path is new code
+            # and has never executed.
+            n_exec = 2 if RESUME else 1
+            for attempt in range(n_exec):
+                buf2 = io.StringIO()
+                g = {"__name__": "__main__", "tok": tok, "model": model,
+                     "torch": torch, "np": np}
+                try:
+                    with contextlib.redirect_stdout(buf2):
+                        exec(compile(src, "logit_screen", "exec"), g)
+                except SystemExit as e:
+                    print(buf2.getvalue()[-3000:])
+                    raise AssertionError("cell exited: %s" % e)
+                except Exception:
+                    print(buf2.getvalue()[-3000:])
+                    raise
+                if attempt == 0:
+                    first = buf2.getvalue()
+                buf = buf2
+            if RESUME:
+                a = re.search(r"-> (\d+) / (\d+) pre-registered", first)
+                b = re.search(r"-> (\d+) / (\d+) pre-registered", buf.getvalue())
+                assert a and b, "no pre-registered line in one of the runs"
+                assert a.groups() == b.groups(), (
+                    "resume changed the verdict: %s vs %s"
+                    % (a.groups(), b.groups()))
+                assert "(from checkpoint)" in buf.getvalue(), \
+                    "second run did not load any checkpoint"
+                n_ck = buf.getvalue().count("(from checkpoint)")
+                assert n_ck == len(D["cmpd"]) * len(D["ctx"]), (
+                    "only %d of %d pairs resumed from checkpoint"
+                    % (n_ck, len(D["cmpd"]) * len(D["ctx"])))
     finally:
         StubTok.__call__ = orig
         os.chdir(cwd)
@@ -239,6 +298,9 @@ def run():
        "logits_to_keep=%s" % sorted(set(StubModel.kept)))
     # pass_all asks for 2; pass_one asks for len(cont)+1 on a multi-token
     # gene, so small values above 2 are correct, not a leak.
+    if RESUME:
+        ck("checkpoint resume reproduced the verdict exactly", True,
+           "all %d pairs loaded from disk" % (len(D["cmpd"]) * len(D["ctx"])))
     ck("genome-wide pass keeps exactly 2 rows", 2 in set(StubModel.kept))
     ck("no pass materialises a large logit tensor",
        max(StubModel.kept) <= 8, "max logits_to_keep=%d" % max(StubModel.kept))

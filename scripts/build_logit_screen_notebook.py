@@ -266,14 +266,21 @@ def _fwd(full, keep):
         for name in ("logits_to_keep", "num_logits_to_keep"):
             try:
                 out = model(full, **{name: keep})
-                _KEEP_KW = name
-                print("   (using %s=%d)" % (name, keep), flush=True)
-                return out
             except TypeError:
                 continue
+            # A forward that takes **kwargs can ACCEPT an unknown name and
+            # silently ignore it, returning the full tensor -- which would
+            # OOM a few passes later for no visible reason. Only trust the
+            # name if the tensor actually came back trimmed.
+            if full.shape[1] > keep and out.logits.shape[1] == keep:
+                _KEEP_KW = name
+                print("   (using %s=%d, logits trimmed to %d rows)"
+                      % (name, keep, out.logits.shape[1]), flush=True)
+                return out
         _KEEP_KW = ""   # unsupported: fall back to the full tensor
-        print("   WARNING: logits_to_keep unsupported; full logits may OOM",
-              flush=True)
+        print("   WARNING: logits could not be trimmed (no logits_to_keep /"
+              " num_logits_to_keep). The full tensor is ~%d x vocab and will"
+              " probably OOM on a T4." % full.shape[1], flush=True)
     if _KEEP_KW:
         return model(full, **{_KEEP_KW: keep})
     return model(full)
@@ -336,6 +343,14 @@ import numpy as np
 def ckpath(c, x):
     return os.path.join(CKDIR, ("%s__%s.npy" % (c, x)).replace("/", "_"))
 
+def ckslow(c, x):
+    # The multi-token genes must be checkpointed TOO. Restoring only the
+    # genome-wide vector and leaving these empty silently drops those genes
+    # from every control and pre-registered block -- a resumed run then
+    # reports fewer tests than it ran, which is precisely the kind of quiet
+    # shrinkage this project keeps getting burned by.
+    return os.path.join(CKDIR, ("%s__%s.slow.json" % (c, x)).replace("/", "_"))
+
 pairs = [(c, x) for c in D["cmpd"] for x in D["ctx"]]
 print("passes: %d (+ %d slow x %d pairs) | ~20 s each"
       % (len(pairs), len(slow_interest), len(pairs)), flush=True)
@@ -345,17 +360,61 @@ t0, n_new = time.time(), 0
 for i, (c, x) in enumerate(pairs):
     key = (c["n"], x["id"])
     cp = ckpath(*key)
-    if os.path.exists(cp):
+    sp = ckslow(*key)
+    if os.path.exists(cp) and (not slow_interest or os.path.exists(sp)):
         LP[key] = np.load(cp)
-        SLOWLP[key] = {}
+        SLOWLP[key] = json.load(open(sp)) if os.path.exists(sp) else {}
         print("%d/%d  %s x %s  (from checkpoint)"
               % (i + 1, len(pairs), c["n"], x["line"]), flush=True)
         continue
     p = build(c, x)
-    LP[key] = pass_all(p)
+    try:
+        LP[key] = pass_all(p)
+    except torch.cuda.OutOfMemoryError:
+        # Run 8 died here with nothing on disk. Now every completed pass is
+        # checkpointed, so say exactly what is already saved and what to try.
+        # Same reasoning: diagnostics must not mask the real error, so the
+        # whole block is best-effort and the OOM is always re-raised.
+        try:
+            torch.cuda.empty_cache()
+        except Exception:
+            pass
+        print("\nCUDA OUT OF MEMORY on %s x %s (pass %d of %d)."
+              % (c["n"], x["line"], i + 1, len(pairs)))
+        print("  %d pass(es) are already checkpointed in %s and will be"
+              " reused -- re-running resumes from there." % (len(LP), CKDIR))
+        print("  prompt tokens: %d | trim kwarg: %r"
+              % (len(tok(p, add_special_tokens=False)["input_ids"]), _KEEP_KW))
+        if not _KEEP_KW:
+            print("  CAUSE: logits could not be trimmed, so the full"
+                  " ~prompt x vocab logit tensor was materialised.")
+        print("  Options: load in 8-bit instead of 4-bit; split across both"
+              " T4s; or shorten the Source/Mean Global sentences (which"
+              " departs from the documented top-1000 format).")
+        raise
     np.save(cp, LP[key])
     SLOWLP[key] = {g: pass_one(p, g) for g in slow_interest}
+    if slow_interest:
+        json.dump(SLOWLP[key], open(sp, "w"))
     n_new += 1
+    if n_new == 1 and torch.cuda.is_available():
+        # Headroom report. The fix is meant to make the logit tensor
+        # negligible; if peak is still close to total, say so now rather
+        # than OOMing on pass 14.
+        #
+        # Wrapped because this branch cannot run on a CPU dry run, so it is
+        # the one piece of this cell no test covers. Reporting must never be
+        # what kills a screen that is otherwise working.
+        try:
+            pk = torch.cuda.max_memory_allocated() / 1e9
+            tot = torch.cuda.get_device_properties(0).total_memory / 1e9
+            print("   peak GPU %.2f / %.2f GB after pass 1 (%.0f%% used)"
+                  % (pk, tot, 100 * pk / tot), flush=True)
+            if pk / tot > 0.92:
+                print("   WARNING: under 8%% headroom; a later pass may OOM."
+                      " Checkpoints make a restart cheap.", flush=True)
+        except Exception as _e:
+            print("   (memory report unavailable: %s)" % _e, flush=True)
     el = time.time() - t0
     print("%d/%d  %s x %s  %.0f s/pass  eta %.0f min"
           % (i + 1, len(pairs), c["n"], x["line"], el / n_new,
@@ -369,14 +428,26 @@ print("saved", OUTF, flush=True)
 VEH = D["cmpd"][0]["n"]
 
 def effects(c, x):
-    """compound minus vehicle, same context -> per-gene effect, robust z, pct."""
+    """compound minus vehicle, same context -> per-gene effect, robust z, pct.
+
+    Returns None if either pass is missing, so a partial run reports a gap
+    instead of raising KeyError inside the verdict and losing the whole
+    analysis of the passes that DID complete.
+    """
+    if (c, x) not in LP or (VEH, x) not in LP:
+        return None
     e = LP[(c, x)] - LP[(VEH, x)]
     med = float(np.median(e))
     mad = float(np.median(np.abs(e - med))) * 1.4826
+    # A degenerate pair (every gene identical) would divide by zero; nan
+    # propagates to z and every comparison is then False, i.e. no hit.
     return e, med, (mad if mad > 0 else float("nan"))
 
 def stat(c, x, g):
-    e, med, scale = effects(c, x)
+    eff = effects(c, x)
+    if eff is None:
+        return None
+    e, med, scale = eff
     if g in GI:
         v = float(e[GI[g]])
     elif g in SLOWLP.get((c, x), {}):
@@ -396,8 +467,11 @@ print("=" * 78)
 print("%-18s %-8s %9s %9s" % ("compound", "line", "median", "MAD*1.4826"))
 for c in [k["n"] for k in D["cmpd"] if k["n"] != VEH]:
     for x in CTX:
-        _, med, sc = effects(c, x)
-        print("%-18s %-8s %+9.4f %9.4f" % (c, x[5:], med, sc))
+        eff = effects(c, x)
+        if eff is None:
+            print("%-18s %-8s %9s %9s" % (c, x[5:], "-", "(pass missing)"))
+            continue
+        print("%-18s %-8s %+9.4f %9.4f" % (c, x[5:], eff[1], eff[2]))
 
 def block(title, mapping, bar_is_hit):
     print("\n" + "=" * 78)

@@ -506,7 +506,12 @@ def main() -> None:
                     cell(CELL_RUN.replace("__BLOB__", blob))],
           "metadata": {"kernelspec": {"display_name": "Python 3",
                                       "language": "python", "name": "python3"},
-                       "language_info": {"name": "python"}},
+                       "language_info": {"name": "python"},
+                     # Without this Kaggle can commit the notebook on a CPU
+                     # image even when the interactive session had a GPU --
+                     # which is exactly what happened to one earlier run
+                     # (torch 2.11.0+cpu in the commit, GPU interactively).
+                     "accelerator": "GPU"},
           "nbformat": 4, "nbformat_minor": 5}
     OUT.mkdir(exist_ok=True)
     p = OUT / "phanetra_stage2.ipynb"
