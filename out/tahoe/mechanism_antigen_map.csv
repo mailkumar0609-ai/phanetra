@@ -1,0 +1,660 @@
+moa-fine,gene_name,drugs,lines,organs,med,approved
+Protein synthesis inhibitor,CLDN6,2,16,8,4.215421,17
+HDAC inhibitor,LRRC15,3,9,6,3.4741836,16
+Protein synthesis inhibitor,CD22,4,14,7,3.4741168,15
+Protein synthesis inhibitor,FAP,6,27,9,3.0625756,38
+unclear,CLDN6,4,6,4,2.8908303,3
+HDAC inhibitor,NCAM1,4,40,13,2.5754547,160
+Protein synthesis inhibitor,CD70,4,24,11,2.0010622,14
+MEK inhibitor,VTCN1,4,5,4,1.9162285,22
+Protein synthesis inhibitor,SLAMF7,4,8,7,1.8903422,10
+MEK inhibitor,MUC16,4,13,4,1.855856,53
+HDAC inhibitor,LYPD3,3,16,5,1.8348347,49
+RAF inhibitor,MAGEA3,3,9,6,1.7771871,14
+HDAC inhibitor,ROR2,3,25,10,1.7739964,72
+Androgen receptor antagonist,MAGEA3,2,5,2,1.7279122,6
+HDAC inhibitor,ERBB3,4,19,9,1.6889809,59
+HDAC inhibitor,IL3RA,3,27,11,1.6852478,75
+HDAC inhibitor,L1CAM,4,21,9,1.6647565,50
+HDAC inhibitor,GPC3,3,19,8,1.6063465,55
+Protein synthesis inhibitor,MAGEA1,4,5,3,1.5313175,4
+DNA methyltransferase inhibitor,NCAM1,2,7,5,1.5219518,3
+DNA synthesis/repair inhibitor,MAGEA3,6,8,4,1.5103725,21
+PI3K/AKT inhibitor,MUC16,5,10,4,1.4896863,3
+Cyclooxygenase inhibitor,NCAM1,9,14,6,1.4858097,19
+Proteasome inhibitor,NCAM1,2,6,4,1.4857349,6
+RAS inhibitor,SLAMF7,2,5,5,1.4684422,0
+unclear,MAGEA3,52,10,5,1.467994,95
+Glucocorticoid receptor agonist,CEACAM5,4,10,5,1.457393,13
+RAS inhibitor,CEACAM5,2,10,6,1.4522077,8
+Protein synthesis inhibitor,GPNMB,5,13,8,1.4465641,11
+HDAC inhibitor,ANO1,3,6,5,1.399027,10
+DNA methyltransferase inhibitor,CEACAM5,4,11,5,1.3984028,7
+RAF inhibitor,IL3RA,2,7,5,1.3924884,7
+RAS inhibitor,MAGEA3,2,5,2,1.390139,8
+CDK inhibitor,STEAP1,2,14,5,1.3768687,21
+Cyclooxygenase inhibitor,GPC3,7,7,7,1.3693227,6
+Androgen receptor antagonist,NCAM1,2,11,7,1.3691405,12
+RAS inhibitor,MUC16,4,14,5,1.3609794,16
+Protein synthesis inhibitor,TNC,5,21,9,1.3557264,10
+CDK inhibitor,MUC16,2,8,3,1.3473637,10
+Multi-TK inhibitor,TNC,7,29,8,1.3412831,13
+RAF inhibitor,NCAM1,3,9,5,1.33082,14
+Other TK inhibitor,PRAME,3,5,4,1.325913,5
+Cyclooxygenase inhibitor,CEACAM5,12,28,9,1.3134438,43
+Retinoic receptor agonist,GPC3,3,6,4,1.3119127,7
+Multi-TK inhibitor,CD22,4,5,4,1.3086259,7
+Androgen receptor antagonist,CEACAM5,4,20,9,1.3042564,38
+Androgen receptor antagonist,MAGEA4,3,5,4,1.2984197,6
+unclear,GPC3,64,28,11,1.291494,64
+CDK inhibitor,MUC1,3,11,5,1.2866536,11
+Other TK inhibitor,NCAM1,10,19,6,1.2816249,16
+DNA synthesis/repair inhibitor,NCAM1,15,20,8,1.2769146,59
+GSK3 inhibitor,GPC3,3,5,3,1.2760651,0
+Cyclooxygenase inhibitor,CDH6,4,5,5,1.2746294,2
+unclear,NCAM1,136,39,13,1.2697225,262
+HDAC inhibitor,GPNMB,3,6,6,1.2693906,14
+EGFR/ERBB inhibitor,NCAM1,10,22,9,1.2626059,34
+DNA synthesis/repair inhibitor,LYPD3,4,10,5,1.2615159,13
+RAS inhibitor,CD74,2,5,3,1.2563095,1
+Protein synthesis inhibitor,MUC1,4,6,6,1.2552027,1
+Multi-TK inhibitor,STEAP1,4,24,8,1.2517836,24
+Retinoic receptor agonist,NCAM1,4,12,7,1.2492511,16
+EGFR/ERBB inhibitor,GPC3,4,7,5,1.237686,7
+HDAC inhibitor,ROR1,3,33,11,1.2298275,103
+DNA synthesis/repair inhibitor,GPC3,13,18,9,1.2278922,33
+Protein synthesis inhibitor,ROR2,6,5,2,1.226244,3
+Multi-TK inhibitor,GPNMB,4,14,9,1.2218003,22
+Protein synthesis inhibitor,IL3RA,5,15,7,1.2131101,10
+PI3K/AKT inhibitor,TNC,4,7,5,1.2129214,1
+Other TK inhibitor,GPC3,4,6,4,1.2096267,5
+Cyclooxygenase inhibitor,DLL3,3,5,3,1.2080288,2
+Other MAPK inhibitor,GPNMB,9,9,7,1.2078826,0
+HDAC inhibitor,STEAP1,2,5,4,1.2067664,6
+RAF inhibitor,GPNMB,3,7,5,1.2065101,10
+EGFR/ERBB inhibitor,GPNMB,8,15,8,1.2055905,33
+Protein synthesis inhibitor,NCAM1,6,20,9,1.2049477,11
+Protein synthesis inhibitor,CEACAM5,5,14,7,1.2037718,1
+RAF inhibitor,CDH17,3,10,4,1.2026387,22
+Microtubule inhibitor,CDH17,3,9,6,1.202423,11
+DNA synthesis/repair inhibitor,FAP,14,23,10,1.2002966,52
+HDAC inhibitor,STEAP2,3,10,8,1.1979032,14
+Multi-TK inhibitor,NCAM1,8,15,10,1.1970727,22
+PI3K/AKT inhibitor,FAP,5,19,9,1.1947353,3
+Adrenoceptor agonist,GPNMB,3,5,3,1.1928966,6
+RAF inhibitor,ROR2,3,7,3,1.1919727,13
+Other TK inhibitor,CEACAM5,13,34,12,1.1880548,58
+Retinoic receptor agonist,TNC,3,16,5,1.1861242,8
+DNA synthesis/repair inhibitor,STEAP1,4,9,4,1.1843116,10
+Other MAPK inhibitor,CEACAM5,3,8,4,1.1823125,0
+Other MAPK inhibitor,IL3RA,5,5,4,1.1814568,0
+unclear,VTCN1,10,5,5,1.1795636,8
+RAS inhibitor,ROR2,3,9,5,1.1746943,9
+HDAC inhibitor,DLL3,3,7,4,1.1743158,13
+JAK/STAT inhibitor,GPC3,3,5,4,1.1721423,6
+MTOR inhibitor,NCAM1,6,14,6,1.1716794,16
+JAK/STAT inhibitor,CEACAM5,6,11,6,1.1618844,19
+JAK/STAT inhibitor,CD74,2,6,4,1.1570318,6
+PI3K/AKT inhibitor,L1CAM,4,5,3,1.1545663,3
+Adrenoceptor agonist,NCAM1,5,13,8,1.1525686,18
+Retinoic receptor agonist,NECTIN4,3,10,4,1.1494642,3
+DNA synthesis/repair inhibitor,CEACAM6,10,19,8,1.1453847,28
+MEK inhibitor,CDH6,3,5,4,1.1446725,9
+Retinoic receptor agonist,CDH3,4,5,4,1.1428195,3
+GSK3 inhibitor,IL3RA,3,5,3,1.1387129,0
+DNA synthesis/repair inhibitor,IL3RA,11,16,9,1.1368725,26
+JAK/STAT inhibitor,NCAM1,5,17,8,1.136752,25
+Other MAPK inhibitor,ROR2,7,11,7,1.1351165,0
+DNA synthesis/repair inhibitor,CEACAM5,26,36,10,1.1317226,117
+MTOR inhibitor,IL3RA,4,9,5,1.1285864,7
+Retinoic receptor agonist,CEACAM5,4,23,8,1.1252509,37
+unclear,DLL3,39,15,8,1.1247334,45
+Androgen receptor antagonist,ERBB3,4,5,4,1.1231706,6
+JAK/STAT inhibitor,IL3RA,4,8,3,1.1210217,8
+HDAC inhibitor,CD70,3,14,7,1.1167473,19
+Sonic inhibitor,MUC1,2,14,6,1.1145627,17
+MTOR inhibitor,ROR2,5,6,2,1.1130092,8
+unclear,IL3RA,83,36,11,1.1124853,97
+HDAC inhibitor,CD74,3,14,7,1.1111208,37
+EGFR/ERBB inhibitor,IL3RA,6,9,5,1.1108509,11
+EGFR/ERBB inhibitor,CDH17,4,11,4,1.1054599,15
+MTOR inhibitor,L1CAM,3,7,5,1.1053016,7
+DNA synthesis/repair inhibitor,CDH3,11,17,7,1.1036572,25
+Protein synthesis inhibitor,CDH17,6,11,6,1.1017928,6
+PI3K/AKT inhibitor,IL3RA,5,8,5,1.0991529,2
+unclear,CEACAM5,153,42,12,1.0988214,522
+CDK inhibitor,IL3RA,4,7,5,1.0973787,7
+RAF inhibitor,MUC16,2,10,3,1.0918435,19
+unclear,STEAP1,50,26,9,1.0873103,76
+DNA synthesis/repair inhibitor,SLAMF7,9,6,5,1.0869927,14
+EGFR/ERBB inhibitor,CD74,7,11,6,1.0863812,14
+Retinoic receptor agonist,TACSTD2,3,8,4,1.0844715,10
+CDK inhibitor,B4GALNT1,3,5,3,1.0841407,4
+MEK inhibitor,IL3RA,3,5,4,1.0826607,1
+Cyclooxygenase inhibitor,MSLN,4,5,4,1.0781537,6
+unclear,PRAME,23,15,8,1.0770371,18
+unclear,LYPD3,56,16,6,1.0749301,83
+MTOR inhibitor,GPC3,3,6,4,1.0745726,2
+Adrenoceptor agonist,CEACAM5,5,17,9,1.0740596,21
+MEK inhibitor,MUC1,5,24,8,1.073101,51
+Cyclooxygenase inhibitor,CD74,7,12,6,1.0722729,9
+EGFR/ERBB inhibitor,PRAME,3,5,3,1.0695244,5
+unclear,CD22,17,7,5,1.0669693,16
+EGFR/ERBB inhibitor,CEACAM5,8,26,8,1.0664433,39
+MTOR inhibitor,CEACAM5,6,22,10,1.0643852,21
+Glucocorticoid receptor agonist,EPCAM,3,8,7,1.0621107,10
+Microtubule inhibitor,FAP,3,7,4,1.0607891,7
+Glucocorticoid receptor agonist,STEAP1,3,5,3,1.0593694,7
+Other MAPK inhibitor,FAP,7,10,6,1.0585669,0
+Protein synthesis inhibitor,AXL,5,35,11,1.0579547,35
+MTOR inhibitor,CEACAM6,3,5,5,1.0574408,3
+DNA methyltransferase inhibitor,TNC,4,9,6,1.0564528,8
+Adrenoceptor agonist,L1CAM,4,20,8,1.056333,31
+MEK inhibitor,CDH3,3,9,4,1.0534463,16
+Cyclooxygenase inhibitor,IL3RA,7,8,7,1.0532954,8
+PI3K/AKT inhibitor,CD276,3,8,5,1.0489607,0
+HDAC inhibitor,TACSTD2,3,7,3,1.0437328,7
+MEK inhibitor,GPNMB,5,12,6,1.0415385,20
+Glucocorticoid receptor agonist,AXL,3,6,4,1.0327572,6
+unclear,SLAMF7,34,6,5,1.0291867,24
+Proteasome inhibitor,ROR1,3,6,4,1.0272636,9
+Multi-TK inhibitor,STEAP2,8,27,9,1.0240064,24
+MEK inhibitor,NECTIN4,5,12,6,1.0238192,21
+Sonic inhibitor,MUC16,2,8,3,1.0200235,16
+Microtubule inhibitor,CD70,4,10,6,1.0167513,12
+MEK inhibitor,CDH17,5,6,3,1.016254,16
+PI3K/AKT inhibitor,ERBB3,6,23,9,1.0152754,17
+RAS inhibitor,GPC3,3,6,3,1.0140829,5
+Other TK inhibitor,MUC16,7,9,3,1.0138639,22
+Other MAPK inhibitor,NCAM1,6,7,6,1.0133904,0
+RAF inhibitor,LYPD3,2,5,2,1.013196,7
+Other TK inhibitor,IL3RA,6,17,8,1.0121793,20
+unclear,CEACAM6,82,35,12,1.0110954,187
+RAS inhibitor,NECTIN4,4,13,6,1.0108901,10
+CDK inhibitor,TNC,4,21,7,1.0097313,39
+Microtubule inhibitor,CEACAM5,6,12,4,1.0068402,16
+HDAC inhibitor,TNC,2,20,9,1.0066273,38
+PI3K/AKT inhibitor,ROR2,5,9,5,1.0007243,3
+HDAC inhibitor,CDH3,4,15,7,0.99928844,34
+HDAC inhibitor,CDH17,2,6,3,0.99156743,8
+DNA synthesis/repair inhibitor,MUC16,9,13,3,0.9898476,56
+PI3K/AKT inhibitor,NCAM1,5,8,6,0.9882714,1
+unclear,GPNMB,54,19,9,0.9880782,70
+Other TK inhibitor,CD74,6,13,8,0.9868495,10
+Other MAPK inhibitor,STEAP2,5,7,5,0.9858402,0
+Protein synthesis inhibitor,NECTIN4,5,7,5,0.9852015,5
+Cyclooxygenase inhibitor,AXL,8,12,6,0.9845807,11
+EGFR/ERBB inhibitor,ROR2,11,14,5,0.9837719,30
+PI3K/AKT inhibitor,GPNMB,4,9,6,0.983251,0
+PI3K/AKT inhibitor,CEACAM5,3,5,4,0.9811292,1
+Multi-TK inhibitor,MUC16,5,13,5,0.98005307,36
+EGFR/ERBB inhibitor,LYPD3,6,9,3,0.9765687,12
+Glucocorticoid receptor agonist,MET,5,13,9,0.9758078,43
+Adrenoceptor agonist,CEACAM6,3,11,4,0.97074616,12
+RAS inhibitor,FAP,4,10,7,0.96776986,7
+Microtubule inhibitor,STEAP2,4,5,4,0.967501,6
+Multi-TK inhibitor,CEACAM5,9,24,8,0.965946,38
+Glucose transporter inhibitor,CEACAM5,4,6,5,0.9646089,10
+unclear,FAP,95,27,10,0.9643491,101
+Other MAPK inhibitor,ERBB3,9,18,8,0.9628878,0
+Glucocorticoid receptor agonist,ROR2,5,5,2,0.9608576,11
+Retinoic receptor agonist,EPCAM,4,20,10,0.9608077,34
+RAS inhibitor,MUC1,4,14,8,0.9603865,18
+Protein synthesis inhibitor,ANO1,3,8,6,0.9601976,3
+MEK inhibitor,CEACAM5,4,11,5,0.9590203,6
+Androgen receptor antagonist,EPCAM,4,26,10,0.95892775,60
+MTOR inhibitor,GPNMB,5,6,4,0.9564815,2
+CDK inhibitor,ERBB2,4,7,6,0.9563058,6
+Androgen receptor antagonist,TNC,4,11,5,0.9543799,20
+Retinoic receptor agonist,CEACAM6,4,13,7,0.9532074,17
+RAS inhibitor,L1CAM,4,24,10,0.9520078,18
+RAF inhibitor,STEAP2,3,6,5,0.95045906,10
+MEK inhibitor,CD74,4,5,3,0.9499794,6
+Cyclooxygenase inhibitor,CD70,6,12,8,0.9480558,25
+Microtubule inhibitor,MUC16,3,11,4,0.94736934,20
+MEK inhibitor,ROR2,4,11,5,0.9459382,22
+MEK inhibitor,L1CAM,4,21,11,0.94570404,56
+MEK inhibitor,B4GALNT1,2,9,4,0.9455421,6
+Androgen receptor antagonist,CD70,4,11,7,0.94512475,21
+MTOR inhibitor,FAP,6,10,8,0.94493526,5
+Microtubule inhibitor,NCAM1,5,11,7,0.9442178,16
+Proteasome inhibitor,CD276,2,5,3,0.94359064,6
+RAS inhibitor,CDH17,4,8,4,0.9433778,4
+Other TK inhibitor,CD70,9,20,10,0.9433379,10
+DNA synthesis/repair inhibitor,B4GALNT1,9,17,7,0.94234884,39
+MTOR inhibitor,PTK7,4,8,6,0.9422332,8
+PI3K/AKT inhibitor,CDH3,4,7,4,0.94117033,1
+DNA synthesis/repair inhibitor,GPNMB,7,12,6,0.9408839,18
+Multi-TK inhibitor,MAGEA1,3,5,4,0.9402018,2
+PI3K/AKT inhibitor,TM4SF1,3,12,8,0.9398749,2
+DNA synthesis/repair inhibitor,MSLN,13,7,5,0.9396676,22
+DNA synthesis/repair inhibitor,ROR2,13,14,7,0.93861854,34
+Microtubule inhibitor,TNC,7,19,8,0.93705225,27
+HDAC inhibitor,CEACAM5,2,12,7,0.93692386,16
+MEK inhibitor,ROR1,5,9,5,0.93618035,10
+RAF inhibitor,FAP,3,8,5,0.9326335,10
+RAS inhibitor,LYPD3,3,5,3,0.92960835,4
+DNA synthesis/repair inhibitor,EPCAM,23,31,12,0.9293424,106
+Cyclooxygenase inhibitor,EPCAM,11,31,12,0.9288553,66
+Retinoic receptor agonist,CD70,2,6,5,0.92882115,9
+unclear,CD70,110,31,11,0.92832035,255
+Other TK inhibitor,CDH17,7,7,4,0.9281605,5
+Retinoic receptor agonist,ANO1,3,16,5,0.92778975,5
+Other TK inhibitor,FAP,8,9,5,0.92764384,16
+Adrenoceptor agonist,EPCAM,5,15,7,0.9233248,20
+DNA synthesis/repair inhibitor,CDH17,12,9,4,0.92132246,22
+EGFR/ERBB inhibitor,EPCAM,11,20,9,0.9181453,38
+Other TK inhibitor,GPNMB,6,13,6,0.9178737,9
+GSK3 inhibitor,TNC,3,9,5,0.9175424,0
+unclear,MAGEA1,45,7,4,0.9143723,52
+JAK/STAT inhibitor,ANO1,3,11,7,0.9138404,13
+Multi-TK inhibitor,EPCAM,8,19,9,0.9137932,30
+Other TK inhibitor,B4GALNT1,3,12,5,0.9119846,16
+Microtubule inhibitor,CD276,4,13,8,0.9112607,14
+RAS inhibitor,B4GALNT1,4,15,8,0.9107203,18
+CDK inhibitor,FAP,3,7,4,0.9104637,9
+Other TK inhibitor,EPCAM,11,24,11,0.90901554,38
+PI3K/AKT inhibitor,CDH17,5,8,5,0.90815014,2
+JAK/STAT inhibitor,TNC,4,7,5,0.90746295,14
+MTOR inhibitor,SLAMF7,4,5,4,0.907243,2
+MTOR inhibitor,CDH17,6,10,5,0.9067021,7
+HDAC inhibitor,EPCAM,3,10,6,0.90462095,13
+unclear,MUC16,71,16,5,0.90355766,212
+JAK/STAT inhibitor,ERBB2,3,7,5,0.90045863,7
+DNA synthesis/repair inhibitor,NECTIN4,26,20,8,0.90011775,122
+Other TK inhibitor,L1CAM,11,26,11,0.899662,43
+Retinoic receptor agonist,FAP,3,7,5,0.89829034,9
+unclear,DSG3,38,13,6,0.896546,38
+RAS inhibitor,CD70,4,8,7,0.8956682,8
+Microtubule inhibitor,ERBB3,5,16,9,0.8945885,17
+Glucocorticoid receptor agonist,MUC1,5,11,5,0.8936524,41
+Microtubule inhibitor,ROR2,3,9,4,0.89232135,15
+RAS inhibitor,GPNMB,4,8,5,0.89166987,5
+unclear,B4GALNT1,39,22,10,0.8910204,114
+MEK inhibitor,FAP,5,9,6,0.8910034,13
+unclear,CLDN18,40,8,5,0.89065206,29
+unclear,MSLN,50,11,6,0.8906485,92
+DNA methyltransferase inhibitor,ERBB3,3,5,4,0.8895806,4
+Multi-TK inhibitor,CEACAM6,4,6,3,0.8888958,5
+MEK inhibitor,TACSTD2,5,8,4,0.88827634,15
+Androgen receptor antagonist,ROR1,4,5,3,0.8853632,6
+DNA synthesis/repair inhibitor,MAGEA1,9,6,4,0.88523316,14
+EGFR/ERBB inhibitor,CD70,10,19,11,0.8851454,44
+DNA synthesis/repair inhibitor,CDH6,8,8,6,0.88411427,14
+unclear,CDH17,123,20,9,0.88301224,155
+Glucose transporter inhibitor,CD70,3,7,6,0.88203657,8
+MEK inhibitor,CD70,5,12,5,0.88036996,10
+Microtubule inhibitor,L1CAM,5,24,9,0.88029665,45
+unclear,CDH6,44,13,9,0.8788738,44
+unclear,IL13RA2,60,11,6,0.87887096,71
+EGFR/ERBB inhibitor,STEAP1,7,11,6,0.8777083,13
+Other TK inhibitor,TACSTD2,10,13,5,0.877009,30
+Glucocorticoid receptor agonist,ANO1,5,13,4,0.8768324,27
+Multi-TK inhibitor,ERBB3,9,26,9,0.8762088,61
+Other TK inhibitor,CDH3,6,8,5,0.8759657,5
+MTOR inhibitor,TNC,4,14,7,0.87362736,11
+MTOR inhibitor,CD70,5,7,5,0.8729606,3
+unclear,ROR2,112,30,10,0.8725201,129
+Adrenoceptor agonist,CD74,2,10,6,0.8724822,11
+EGFR/ERBB inhibitor,MUC1,8,12,7,0.87243056,31
+Other TK inhibitor,ROR2,10,14,9,0.87202454,17
+Glucocorticoid receptor agonist,ROR1,5,14,10,0.87127286,28
+EGFR/ERBB inhibitor,FAP,9,8,6,0.8700884,22
+Microtubule inhibitor,EPCAM,4,15,8,0.8690709,27
+HDAC inhibitor,PTK7,4,25,10,0.86886394,67
+CDK inhibitor,LY6E,2,10,5,0.86836696,9
+DNA methyltransferase inhibitor,CD70,3,11,8,0.8678541,6
+DNA methyltransferase inhibitor,EGFR,4,5,4,0.86535084,5
+Protein synthesis inhibitor,PTK7,4,11,7,0.8639845,2
+CDK inhibitor,STEAP2,3,19,5,0.86397,30
+DNA synthesis/repair inhibitor,CD70,12,20,10,0.8636454,83
+DNA methyltransferase inhibitor,ERBB2,3,5,2,0.8631191,3
+Adrenoceptor agonist,STEAP2,3,7,5,0.8620865,7
+EGFR/ERBB inhibitor,MUC16,5,8,3,0.8620137,32
+Adrenoceptor agonist,CD70,4,11,7,0.8608823,13
+Other TK inhibitor,MUC1,8,15,8,0.860806,26
+Other TK inhibitor,MSLN,3,5,4,0.8592326,5
+unclear,EPCAM,148,45,12,0.85897183,579
+unclear,CD74,57,24,10,0.8583336,233
+Multi-TK inhibitor,B4GALNT1,3,5,4,0.85704297,3
+PI3K/AKT inhibitor,CD70,3,5,5,0.85507774,0
+DNA synthesis/repair inhibitor,MUC1,8,18,8,0.8543868,43
+unclear,MUC1,69,32,11,0.8542677,223
+RAF inhibitor,CEACAM5,2,11,7,0.8536342,12
+MEK inhibitor,MSLN,4,5,4,0.85339683,8
+PI3K/AKT inhibitor,MUC1,3,6,3,0.8533296,6
+Androgen receptor antagonist,MET,4,8,7,0.8528796,13
+MEK inhibitor,TNC,4,22,7,0.8524506,12
+MEK inhibitor,STEAP2,5,16,7,0.8516182,12
+Other MAPK inhibitor,CD70,4,6,5,0.8490733,0
+Retinoic receptor agonist,AXL,3,17,8,0.84886694,9
+JAK/STAT inhibitor,EPCAM,4,16,8,0.8471842,27
+MEK inhibitor,AXL,3,14,6,0.84707373,16
+Multi-TK inhibitor,CD74,3,11,7,0.84645706,24
+DNA synthesis/repair inhibitor,DSG3,6,5,3,0.84281653,13
+Microtubule inhibitor,NECTIN4,6,13,6,0.84193885,23
+GSK3 inhibitor,EPCAM,3,9,5,0.8398544,0
+EGFR/ERBB inhibitor,CEACAM6,6,10,6,0.8375288,12
+Other TK inhibitor,TNC,12,22,9,0.83751655,24
+Cyclooxygenase inhibitor,ANO1,7,20,8,0.8369438,36
+Protein synthesis inhibitor,STEAP2,3,7,4,0.8364823,0
+PI3K/AKT inhibitor,EGFR,4,34,11,0.83605576,2
+MEK inhibitor,ERBB2,3,20,6,0.83567345,21
+DNA methyltransferase inhibitor,NECTIN4,3,5,3,0.833406,9
+Proteasome inhibitor,ANO1,3,7,6,0.82850075,12
+Protein synthesis inhibitor,ROR1,6,14,7,0.825393,12
+Protein synthesis inhibitor,TACSTD2,5,14,6,0.82421416,2
+Multi-TK inhibitor,FAP,6,10,5,0.8240202,11
+Cyclooxygenase inhibitor,CEACAM6,5,11,6,0.8231571,9
+unclear,TNC,137,44,12,0.8205832,323
+CDK inhibitor,CD70,3,6,5,0.82007897,6
+DNA synthesis/repair inhibitor,STEAP2,11,19,8,0.8180788,35
+RAF inhibitor,TACSTD2,3,10,4,0.81673425,25
+DNA methyltransferase inhibitor,EPCAM,3,14,6,0.8158803,12
+EGFR/ERBB inhibitor,IL13RA2,7,10,6,0.8157449,18
+Glucose transporter inhibitor,ROR1,4,9,4,0.81554115,9
+PI3K/AKT inhibitor,STEAP2,2,6,4,0.81538177,1
+Cyclooxygenase inhibitor,GPNMB,4,5,4,0.8129677,4
+Other MAPK inhibitor,NECTIN4,3,5,3,0.8121444,0
+PI3K/AKT inhibitor,TACSTD2,6,11,4,0.8118127,6
+Multi-TK inhibitor,CD70,7,19,9,0.8113135,35
+Other MAPK inhibitor,TACSTD2,7,7,3,0.8105263,0
+DNA synthesis/repair inhibitor,PRAME,5,5,2,0.8103548,11
+Microtubule inhibitor,ANO1,3,12,4,0.8094813,23
+Microtubule inhibitor,CEACAM6,6,5,3,0.8087628,5
+Other MAPK inhibitor,CD276,5,13,6,0.8077066,0
+Glucose transporter inhibitor,NECTIN4,2,5,2,0.80759394,7
+PI3K/AKT inhibitor,PTK7,3,5,4,0.8066838,0
+RAS inhibitor,AXL,3,8,4,0.80633706,5
+PI3K/AKT inhibitor,ERBB2,6,18,7,0.8055825,1
+GSK3 inhibitor,CEACAM5,2,8,5,0.8052019,0
+Other MAPK inhibitor,AXL,8,24,9,0.8047671,0
+Sonic inhibitor,ANO1,2,7,3,0.80304265,17
+Cyclooxygenase inhibitor,MUC1,2,6,3,0.8019493,7
+Glucocorticoid receptor agonist,TNC,4,9,6,0.80109537,14
+Glucose transporter inhibitor,EPCAM,4,19,6,0.7998135,26
+Adrenoceptor agonist,ANO1,6,11,5,0.79814476,20
+Adrenoceptor agonist,MUC1,4,18,7,0.7977808,25
+MEK inhibitor,ERBB3,4,30,10,0.7976768,50
+Multi-TK inhibitor,CDH17,6,7,4,0.79763454,13
+unclear,L1CAM,93,39,13,0.79754573,757
+Other TK inhibitor,CDH6,6,6,4,0.7969678,7
+GSK3 inhibitor,CDH17,2,6,3,0.79667425,0
+Cyclooxygenase inhibitor,ROR2,2,6,4,0.7958226,7
+Adrenoceptor agonist,MUC16,3,7,3,0.79565036,14
+unclear,ANO1,136,39,11,0.794733,524
+Multi-TK inhibitor,TACSTD2,6,12,4,0.7936283,29
+MTOR inhibitor,ERBB2,4,15,10,0.7932074,16
+unclear,STEAP2,61,30,12,0.79311043,81
+CDK inhibitor,CEACAM5,4,11,8,0.7915855,13
+JAK/STAT inhibitor,CDH17,5,8,3,0.79061097,15
+RAS inhibitor,TACSTD2,4,11,4,0.78936857,14
+DNA methyltransferase inhibitor,ANO1,4,9,5,0.7886628,14
+Cyclooxygenase inhibitor,CDH3,5,6,5,0.7875557,3
+Other MAPK inhibitor,ERBB2,6,21,8,0.7874656,0
+Other TK inhibitor,ANO1,10,22,7,0.78666544,36
+CDK inhibitor,ANO1,2,8,5,0.78398776,20
+Other MAPK inhibitor,ROR1,9,23,10,0.7805817,0
+RAS inhibitor,EGFR,3,12,7,0.7798875,19
+EGFR/ERBB inhibitor,STEAP2,6,15,9,0.7797003,20
+RAS inhibitor,ROR1,4,9,6,0.77891016,7
+Other MAPK inhibitor,CDH17,10,7,4,0.7771804,0
+RAS inhibitor,TNC,4,21,6,0.776481,19
+Androgen receptor antagonist,TM4SF1,4,11,7,0.7758597,20
+Retinoic receptor agonist,TM4SF1,4,26,12,0.77482486,20
+CDK inhibitor,TACSTD2,3,7,4,0.77429926,8
+Cyclooxygenase inhibitor,TACSTD2,7,17,6,0.7717922,10
+EGFR/ERBB inhibitor,CDH3,7,10,5,0.7705759,14
+Glucose transporter inhibitor,ANO1,2,7,4,0.7698523,9
+MTOR inhibitor,MAGEA4,4,9,5,0.7689844,5
+Protein synthesis inhibitor,L1CAM,3,14,8,0.768929,0
+DNA synthesis/repair inhibitor,L1CAM,11,24,10,0.7686503,82
+Other TK inhibitor,ERBB3,12,22,9,0.7680098,32
+Other MAPK inhibitor,SLC39A6,4,11,6,0.7675612,0
+Proteasome inhibitor,TM4SF1,3,10,6,0.766934,16
+RAS inhibitor,ERBB3,4,16,9,0.76649094,6
+Microtubule inhibitor,TACSTD2,6,11,4,0.7664217,33
+Proteasome inhibitor,EPCAM,3,13,9,0.76584053,16
+Adrenoceptor agonist,TACSTD2,7,16,7,0.76571286,49
+Multi-TK inhibitor,CDH6,4,7,6,0.7641727,8
+RAF inhibitor,TNC,3,9,5,0.76400185,10
+PI3K/AKT inhibitor,EPCAM,5,6,4,0.7625467,1
+RAS inhibitor,STEAP2,2,7,4,0.76244706,5
+Other MAPK inhibitor,PRAME,2,5,4,0.762215,0
+CDK inhibitor,EPCAM,4,11,8,0.761889,8
+Androgen receptor antagonist,ANO1,3,13,8,0.76165557,15
+Proteasome inhibitor,MET,2,6,5,0.7612015,8
+MTOR inhibitor,ERBB3,6,13,6,0.7608794,9
+Glucocorticoid receptor agonist,PTK7,3,6,3,0.76053125,6
+Cyclooxygenase inhibitor,TNC,8,13,6,0.7604667,11
+Cyclooxygenase inhibitor,B4GALNT1,4,6,4,0.7604623,4
+Retinoic receptor agonist,ROR1,4,16,6,0.7596473,33
+DNA synthesis/repair inhibitor,SLC39A6,11,29,11,0.759622,49
+Proteasome inhibitor,TACSTD2,2,5,3,0.7592323,5
+Glucocorticoid receptor agonist,L1CAM,4,12,6,0.7582428,13
+MTOR inhibitor,SLC39A6,2,5,3,0.7579009,4
+RAF inhibitor,L1CAM,3,18,11,0.7578119,53
+Other TK inhibitor,ROR1,11,20,9,0.75463474,23
+DNA synthesis/repair inhibitor,CD74,12,19,8,0.7544864,72
+DNA synthesis/repair inhibitor,ERBB3,14,28,10,0.75435644,70
+CDK inhibitor,L1CAM,3,6,4,0.7535131,5
+EGFR/ERBB inhibitor,TNC,9,16,6,0.7534231,22
+GSK3 inhibitor,ERBB2,3,5,4,0.7532106,0
+DNA synthesis/repair inhibitor,MAGEA4,9,10,6,0.7527461,25
+RAF inhibitor,ROR1,3,24,9,0.7527299,35
+PI3K/AKT inhibitor,ROR1,5,22,10,0.7524542,1
+Other TK inhibitor,CEACAM6,6,8,6,0.7522688,13
+MTOR inhibitor,EPCAM,5,24,13,0.7519498,17
+Other MAPK inhibitor,TM4SF1,4,8,5,0.75109386,0
+Retinoic receptor agonist,EGFR,4,17,7,0.7498253,9
+Protein synthesis inhibitor,STEAP1,5,12,4,0.7492478,2
+RAF inhibitor,ERBB3,3,9,4,0.748522,15
+unclear,NECTIN4,160,19,7,0.7477437,438
+EGFR/ERBB inhibitor,ERBB2,10,22,11,0.7475841,31
+DNA synthesis/repair inhibitor,ANO1,21,24,9,0.747516,127
+Multi-TK inhibitor,L1CAM,6,27,12,0.74616295,63
+EGFR/ERBB inhibitor,ANO1,7,14,5,0.7427318,46
+Glucocorticoid receptor agonist,ERBB2,4,14,8,0.7424068,17
+Cyclooxygenase inhibitor,NECTIN4,10,14,5,0.7415411,41
+JAK/STAT inhibitor,MAGEA4,4,7,2,0.7414756,21
+Protein synthesis inhibitor,TM4SF1,5,15,7,0.74126875,5
+Cyclooxygenase inhibitor,EGFR,11,8,6,0.7408701,14
+Glucose transporter inhibitor,ERBB2,4,6,6,0.74022216,6
+MTOR inhibitor,CD74,3,6,6,0.7402085,6
+Glucocorticoid receptor agonist,EGFR,3,5,3,0.7394513,11
+Multi-TK inhibitor,MET,8,34,12,0.7385185,33
+RAS inhibitor,ERBB2,4,14,8,0.7379478,13
+Other MAPK inhibitor,MUC16,4,7,3,0.73756796,0
+Other MAPK inhibitor,PTK7,8,15,6,0.7371992,0
+MTOR inhibitor,TACSTD2,6,12,5,0.73641217,15
+Cyclooxygenase inhibitor,CDH17,3,8,5,0.7357903,9
+unclear,TACSTD2,129,18,7,0.73506904,442
+Adrenoceptor agonist,CD276,4,20,9,0.73480254,26
+Multi-TK inhibitor,ROR2,5,12,7,0.73373723,16
+MEK inhibitor,SLC39A6,3,5,5,0.73265964,3
+Cyclooxygenase inhibitor,CD276,5,41,13,0.7317574,83
+EGFR/ERBB inhibitor,TACSTD2,8,13,5,0.7302553,49
+DNA synthesis/repair inhibitor,LY6E,7,23,9,0.7300421,27
+DNA synthesis/repair inhibitor,ROR1,23,33,11,0.7292124,104
+Retinoic receptor agonist,MET,4,23,11,0.72857726,24
+Sonic inhibitor,CEACAM5,2,8,5,0.7278764,13
+Androgen receptor antagonist,STEAP1,3,5,4,0.726619,7
+RAF inhibitor,CD70,2,5,5,0.72542065,5
+Adrenoceptor agonist,NECTIN4,4,10,4,0.724775,22
+Other MAPK inhibitor,TNC,8,14,6,0.7244728,0
+DNA synthesis/repair inhibitor,TNC,18,23,8,0.7241782,45
+EGFR/ERBB inhibitor,L1CAM,6,19,10,0.72393054,38
+JAK/STAT inhibitor,CDH6,3,6,4,0.7237614,8
+Adrenoceptor agonist,ROR1,7,13,8,0.72320426,23
+Sonic inhibitor,CDH6,2,5,4,0.72320265,10
+Cyclooxygenase inhibitor,TM4SF1,11,18,9,0.72317123,21
+CDK inhibitor,ROR1,4,18,8,0.7230443,19
+Microtubule inhibitor,ROR1,4,13,7,0.7216494,15
+Multi-TK inhibitor,DSG3,3,6,3,0.72127056,7
+RAF inhibitor,ERBB2,3,12,8,0.7195566,14
+CDK inhibitor,NECTIN4,4,8,3,0.7192953,10
+Androgen receptor antagonist,EGFR,4,6,5,0.7192347,9
+Retinoic receptor agonist,PTK7,4,5,4,0.7166556,5
+JAK/STAT inhibitor,TACSTD2,4,8,3,0.7164401,22
+PI3K/AKT inhibitor,AXL,4,14,6,0.71569955,0
+HDAC inhibitor,MET,4,8,6,0.7155597,14
+Adrenoceptor agonist,ERBB2,4,16,7,0.7145809,20
+HDAC inhibitor,NECTIN4,4,7,4,0.71356213,10
+Other MAPK inhibitor,ANO1,3,9,4,0.71244985,0
+Adrenoceptor agonist,TNC,5,11,9,0.7123737,12
+unclear,ERBB3,137,36,11,0.71142775,225
+Multi-TK inhibitor,NECTIN4,9,13,4,0.710987,36
+Multi-TK inhibitor,ERBB2,6,13,7,0.70974237,17
+RAS inhibitor,EPCAM,4,24,12,0.7096702,16
+Proteasome inhibitor,TNC,2,7,2,0.70720655,7
+unclear,CDH3,77,30,11,0.70706034,120
+RAS inhibitor,CDH3,4,6,3,0.7067651,6
+unclear,ERBB2,120,42,12,0.7064826,402
+Adrenoceptor agonist,MET,5,12,7,0.7063374,17
+EGFR/ERBB inhibitor,B4GALNT1,3,11,5,0.7061475,23
+Protein synthesis inhibitor,ERBB2,3,13,8,0.7058221,0
+Multi-TK inhibitor,ROR1,7,30,10,0.70536774,38
+unclear,LY6E,46,45,13,0.70488673,110
+Protein synthesis inhibitor,EGFR,6,22,8,0.7045927,10
+Multi-TK inhibitor,SLC39A6,4,9,3,0.70254135,4
+EGFR/ERBB inhibitor,ERBB3,10,21,8,0.70132947,51
+Multi-TK inhibitor,ANO1,7,14,5,0.7011923,25
+GSK3 inhibitor,TACSTD2,4,6,4,0.69951767,0
+MEK inhibitor,EGFR,5,9,6,0.69774234,19
+GSK3 inhibitor,PTK7,4,7,5,0.6972395,0
+Protein synthesis inhibitor,MET,6,30,11,0.696072,14
+CDK inhibitor,NCAM1,4,6,4,0.69529486,5
+Other TK inhibitor,AXL,11,32,10,0.6951351,57
+RAF inhibitor,EGFR,3,17,6,0.69472915,24
+Cyclooxygenase inhibitor,MUC16,3,9,3,0.69253486,19
+unclear,PTK7,132,43,12,0.6914221,270
+PI3K/AKT inhibitor,MET,6,35,11,0.6914024,2
+unclear,ROR1,161,45,13,0.6912428,368
+Glucocorticoid receptor agonist,STEAP2,4,6,4,0.68777835,7
+Cyclooxygenase inhibitor,L1CAM,6,21,9,0.68678796,38
+EGFR/ERBB inhibitor,NECTIN4,11,11,4,0.6867585,33
+DNA synthesis/repair inhibitor,ERBB2,17,29,11,0.68618953,50
+Adrenoceptor agonist,LY6E,2,17,6,0.68501616,19
+JAK/STAT inhibitor,STEAP2,3,6,6,0.6846132,6
+Microtubule inhibitor,MET,6,32,12,0.6842254,63
+Androgen receptor antagonist,CD276,2,8,5,0.683787,9
+MEK inhibitor,MET,5,18,8,0.68331456,35
+GSK3 inhibitor,MET,4,14,7,0.68274784,0
+Multi-TK inhibitor,CD276,6,18,8,0.68213886,13
+Protein synthesis inhibitor,EPCAM,4,17,6,0.6816965,3
+Other TK inhibitor,NECTIN4,11,10,4,0.6813046,25
+Cyclooxygenase inhibitor,ERBB3,7,15,7,0.6787999,15
+CDK inhibitor,CDH3,4,5,4,0.6784924,8
+CDK inhibitor,ERBB3,4,17,7,0.67825806,19
+unclear,CD276,84,42,12,0.6782031,294
+Androgen receptor antagonist,TACSTD2,4,9,3,0.67799205,17
+Sonic inhibitor,ROR1,2,6,4,0.6776943,8
+Microtubule inhibitor,TM4SF1,7,18,10,0.67766315,23
+Other TK inhibitor,TM4SF1,9,18,11,0.6775334,19
+Adrenoceptor agonist,PTK7,5,11,6,0.6771014,16
+JAK/STAT inhibitor,EGFR,4,5,4,0.67649615,9
+PI3K/AKT inhibitor,SLC39A6,4,9,5,0.6759709,3
+CDK inhibitor,MET,5,16,7,0.6755542,19
+DNA synthesis/repair inhibitor,TACSTD2,14,17,7,0.67531407,54
+RAF inhibitor,TM4SF1,2,6,5,0.674894,8
+Protein synthesis inhibitor,CD276,3,12,8,0.67452204,0
+MTOR inhibitor,EGFR,5,28,9,0.6742711,28
+Multi-TK inhibitor,CDH3,4,7,5,0.67327833,7
+RAS inhibitor,PTK7,3,7,5,0.67282134,6
+MEK inhibitor,LY6E,4,12,7,0.67269224,12
+Other MAPK inhibitor,EGFR,7,18,8,0.67217165,0
+JAK/STAT inhibitor,NECTIN4,4,6,3,0.6712856,12
+EGFR/ERBB inhibitor,AXL,10,10,6,0.6712661,15
+Cyclooxygenase inhibitor,ROR1,9,10,6,0.6712622,12
+DNA synthesis/repair inhibitor,TM4SF1,18,20,11,0.6711134,71
+Cyclooxygenase inhibitor,ERBB2,7,18,12,0.67077065,23
+MEK inhibitor,EPCAM,4,18,7,0.66981566,10
+unclear,EGFR,148,47,13,0.66959226,301
+DNA synthesis/repair inhibitor,PTK7,19,35,12,0.66874063,81
+unclear,AXL,139,44,13,0.6677948,446
+unclear,MAGEA4,77,16,7,0.66773975,150
+Multi-TK inhibitor,TM4SF1,6,9,6,0.66715896,15
+Other TK inhibitor,ERBB2,11,28,11,0.6667099,30
+Other TK inhibitor,CD276,7,31,12,0.6666661,28
+Androgen receptor antagonist,ERBB2,2,8,7,0.6663995,8
+MTOR inhibitor,TM4SF1,6,14,9,0.6654935,20
+Androgen receptor antagonist,NECTIN4,3,9,4,0.6651601,12
+MTOR inhibitor,AXL,5,10,4,0.6642475,14
+Multi-TK inhibitor,AXL,5,16,9,0.6641613,19
+RAS inhibitor,TM4SF1,2,11,7,0.66354424,17
+MTOR inhibitor,MET,6,36,12,0.66347724,39
+CDK inhibitor,PTK7,3,18,7,0.661579,12
+Other MAPK inhibitor,MET,10,31,11,0.6608173,0
+Other TK inhibitor,PTK7,12,30,10,0.66040015,37
+Microtubule inhibitor,EGFR,4,13,7,0.6596126,17
+Microtubule inhibitor,ERBB2,2,5,4,0.65939766,5
+MTOR inhibitor,ROR1,5,16,8,0.6592024,10
+EGFR/ERBB inhibitor,ROR1,10,18,10,0.6564993,31
+Adrenoceptor agonist,SLC39A6,4,5,4,0.65563923,6
+DNA synthesis/repair inhibitor,AXL,18,34,11,0.6554692,80
+Other MAPK inhibitor,EPCAM,5,11,5,0.6538818,0
+Cyclooxygenase inhibitor,PTK7,9,21,8,0.6525587,17
+unclear,TM4SF1,136,45,13,0.6517918,526
+Multi-TK inhibitor,MAGEA4,3,5,3,0.6510011,9
+Microtubule inhibitor,AXL,6,14,4,0.6508083,20
+EGFR/ERBB inhibitor,LY6E,5,17,6,0.65046614,16
+Multi-TK inhibitor,PTK7,9,22,8,0.64864117,27
+JAK/STAT inhibitor,ERBB3,4,8,5,0.64740074,13
+EGFR/ERBB inhibitor,PTK7,9,19,8,0.6440996,27
+Other MAPK inhibitor,L1CAM,4,18,8,0.6435361,0
+JAK/STAT inhibitor,CD70,5,6,5,0.6426245,7
+RAF inhibitor,CD276,3,11,8,0.6426234,12
+PI3K/AKT inhibitor,NECTIN4,3,8,5,0.6414399,0
+HDAC inhibitor,SLC39A6,3,15,5,0.6408637,23
+MTOR inhibitor,NECTIN4,4,9,5,0.6407292,7
+RAS inhibitor,NCAM1,4,8,6,0.6395525,6
+Other TK inhibitor,STEAP2,8,6,4,0.6388542,4
+Sonic inhibitor,EGFR,2,11,6,0.63675416,16
+JAK/STAT inhibitor,ROR1,6,25,8,0.63651717,41
+RAF inhibitor,PTK7,3,5,3,0.6350178,6
+HDAC inhibitor,TM4SF1,3,13,8,0.6347508,21
+RAF inhibitor,MET,3,27,10,0.6346815,48
+Protein synthesis inhibitor,CD74,4,9,6,0.6338464,2
+unclear,SLC39A6,58,44,13,0.6338049,144
+Cyclooxygenase inhibitor,MET,11,16,10,0.6333442,30
+Androgen receptor antagonist,IL13RA2,2,6,5,0.6329161,6
+Adrenoceptor agonist,AXL,8,27,11,0.63282114,48
+EGFR/ERBB inhibitor,TM4SF1,7,10,6,0.63274556,23
+unclear,MET,153,47,13,0.6325289,575
+Adrenoceptor agonist,CDH17,3,7,3,0.6319375,9
+Adrenoceptor agonist,TM4SF1,4,14,10,0.6317986,19
+Microtubule inhibitor,PTK7,3,10,5,0.63081294,4
+DNA synthesis/repair inhibitor,MET,22,30,11,0.6299966,83
+Microtubule inhibitor,MAGEA4,5,6,3,0.62668025,11
+DNA methyltransferase inhibitor,TM4SF1,2,14,8,0.62562907,11
+RAS inhibitor,MET,4,29,11,0.6242608,19
+DNA synthesis/repair inhibitor,CD276,8,15,7,0.6230759,24
+Other TK inhibitor,EGFR,13,32,11,0.6217485,63
+Adrenoceptor agonist,ERBB3,3,12,6,0.6200688,16
+JAK/STAT inhibitor,PTK7,6,13,4,0.6180503,21
+JAK/STAT inhibitor,AXL,6,20,8,0.6177504,34
+JAK/STAT inhibitor,MET,5,11,8,0.6155523,18
+EGFR/ERBB inhibitor,EGFR,9,15,6,0.61483574,21
+Glucocorticoid receptor agonist,MUC16,3,5,3,0.61268586,6
+Adrenoceptor agonist,EGFR,5,14,9,0.6108149,21
+HDAC inhibitor,MAGEA4,4,6,3,0.6081189,15
+MEK inhibitor,PTK7,4,10,5,0.6051786,5
+EGFR/ERBB inhibitor,MET,11,30,11,0.6050942,57
+RAS inhibitor,CD276,3,12,8,0.6044725,12
+Glucose transporter inhibitor,TNC,2,5,4,0.6043606,5
+Other TK inhibitor,MET,11,29,11,0.59563994,29
+Glucose transporter inhibitor,MET,4,6,4,0.59443957,7
+Protein synthesis inhibitor,SLC39A6,2,11,6,0.5940323,0
+DNA synthesis/repair inhibitor,EGFR,21,22,9,0.59297955,56
+Proteasome inhibitor,PTK7,3,9,4,0.5895188,9
+Protein synthesis inhibitor,ERBB3,4,8,7,0.5869937,0
+CDK inhibitor,AXL,3,24,9,0.58622193,4
+EGFR/ERBB inhibitor,SLC39A6,5,9,6,0.58227354,12
+JAK/STAT inhibitor,TM4SF1,5,10,6,0.5817685,12
+EGFR/ERBB inhibitor,CD276,5,10,5,0.5814684,11
+Multi-TK inhibitor,EGFR,6,23,10,0.58071613,29
+GSK3 inhibitor,ROR1,2,8,5,0.5766864,0
+DNA methyltransferase inhibitor,MET,3,6,4,0.56467223,5
+RAF inhibitor,AXL,2,5,3,0.56424415,7
+Cyclooxygenase inhibitor,SLC39A6,3,6,6,0.5604251,2
+DNA methyltransferase inhibitor,L1CAM,2,6,4,0.5522701,7
